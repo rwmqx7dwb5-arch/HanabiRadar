@@ -3,6 +3,8 @@ import SwiftUI
 /// Decorative fireworks for the home and guide screens. Drawn in one `Canvas` (no assets), and
 /// a still frame when Reduce Motion is on or a UI test is running.
 struct FireworkCanvas: View {
+    /// One frozen frame, for pictures that are shared rather than watched.
+    var isStill = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Burst {
@@ -24,7 +26,7 @@ struct FireworkCanvas: View {
 
     var body: some View {
         Group {
-            if reduceMotion || AppLaunch.isUITest {
+            if isStill || reduceMotion || AppLaunch.isUITest {
                 canvas(time: 0)
             } else {
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
@@ -69,6 +71,30 @@ struct FireworkCanvas: View {
                 style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
             )
         }
+    }
+}
+
+/// Range rings lying on the ground beneath the fireworks: the "radar" of the name.
+struct GroundRings: View {
+    var body: some View {
+        Canvas { context, size in
+            let width = Double(size.width)
+            let centerY = Double(size.height) * 0.5
+            for ring in 1...4 {
+                let halfWidth = width * 0.14 * Double(ring)
+                let halfHeight = halfWidth * 0.24
+                let frame = CGRect(
+                    x: width / 2 - halfWidth, y: centerY - halfHeight, width: halfWidth * 2, height: halfHeight * 2
+                )
+                context.stroke(
+                    Path(ellipseIn: frame), with: .color(Theme.sky.opacity(0.62 - Double(ring) * 0.12)), lineWidth: 1.5
+                )
+            }
+            let dot = CGRect(x: width / 2 - 4, y: centerY - 2.5, width: 8, height: 5)
+            context.fill(Path(ellipseIn: dot), with: .color(Theme.sky))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

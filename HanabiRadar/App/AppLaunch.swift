@@ -19,6 +19,17 @@ enum AppLaunch {
         isUITest || CommandLine.arguments.contains("-mock-sensors")
     }
 
+    /// UI-test hook: plays a scripted fireworks show through the real detectors, so a complete
+    /// measurement can be tested in the Simulator. Only honored with mock sensors.
+    static var demoCapture: Bool {
+        useMockSensors && CommandLine.arguments.contains("-demo-capture")
+    }
+
+    /// UI-test hook: opens on the first-launch guide, which UI tests otherwise skip.
+    static var forceOnboarding: Bool {
+        isUITest && CommandLine.arguments.contains("-force-onboarding")
+    }
+
     /// UI-test hook: forces a microphone denial so the degraded-mode permission banner
     /// (§21) can be smoke-tested in the Simulator. Only honored with mock sensors.
     static var forceMicrophoneDenied: Bool {

@@ -3,10 +3,20 @@ public struct PairingConfig: Sendable {
     public var minDeltaT: Double
     /// ...and at most this.
     public var maxDeltaT: Double
+    /// Bursts from one launch site arrive with nearly the same delay; this is how far (s) a
+    /// delay may differ from the session's usual one (0.5 s ~ 170 m of slant distance).
+    public var delayTolerance: Double
+    /// How many flashes must share a delay before it counts as the session's usual one.
+    public var minConsistentFlashes: Int
 
-    public init(minDeltaT: Double = 0.25, maxDeltaT: Double = 30.0) {
+    public init(
+        minDeltaT: Double = 0.25, maxDeltaT: Double = 30.0,
+        delayTolerance: Double = 0.5, minConsistentFlashes: Int = 3
+    ) {
         self.minDeltaT = minDeltaT
         self.maxDeltaT = maxDeltaT
+        self.delayTolerance = delayTolerance
+        self.minConsistentFlashes = minConsistentFlashes
     }
 }
 
@@ -48,6 +58,10 @@ public struct PairedBurst: Sendable {
 /// Pairs flashes with audio transients, keeping multiple hypotheses. It never assumes the
 /// "next" sound is the match: candidates are scored by flash quality, audio quality, and
 /// (1 - echo probability), within the physically plausible delay window.
+///
+/// Two things keep a rapid series of fireworks from being mixed up: one bang belongs to at
+/// most one flash, and once several flashes agree on a delay (they come from the same launch
+/// site) that delay decides which bang belongs to which flash.
 public struct EventPairingEngine: Sendable {
 
     public init() {}
@@ -57,29 +71,106 @@ public struct EventPairingEngine: Sendable {
         audio: [AudioTransientCandidate],
         config: PairingConfig = PairingConfig()
     ) -> [PairedBurst] {
-        var results: [PairedBurst] = []
-        for flash in flashes.sorted(by: { $0.onsetTime.seconds < $1.onsetTime.seconds }) {
-            var pairings: [BurstPairing] = []
+        let ordered = flashes.sorted { $0.onsetTime.seconds < $1.onsetTime.seconds }
+        let usualDelay = usualDelay(flashes: ordered, audio: audio, config: config)
+        var usedAudio: Set<Int> = []
+        var results: [Int: PairedBurst] = [:]
+
+        // Flashes that fit the usual delay choose first, so a stray flash can't take their bang.
+        if let usualDelay {
+            for (index, flash) in ordered.enumerated() {
+                let all = candidates(for: flash, audio: audio, config: config)
+                let fitting = all.filter {
+                    !usedAudio.contains($0.audioIndex)
+                        && abs($0.pairing.deltaT - usualDelay) <= config.delayTolerance
+                }
+                guard let chosen = fitting.first else { continue }
+                usedAudio.insert(chosen.audioIndex)
+                results[index] = burst(chosen, among: all)
+            }
+        }
+        for (index, flash) in ordered.enumerated() where results[index] == nil {
+            let all = candidates(for: flash, audio: audio, config: config)
+            guard var chosen = all.first(where: { !usedAudio.contains($0.audioIndex) }) else { continue }
+            usedAudio.insert(chosen.audioIndex)
+            // It disagrees with the rest of the session: possible (another site), but doubtful.
+            if usualDelay != nil { chosen.pairing.pairingConfidence *= 0.5 }
+            results[index] = burst(chosen, among: all)
+        }
+        return ordered.indices.compactMap { results[$0] }
+    }
+
+    private struct Candidate {
+        var audioIndex: Int
+        var pairing: BurstPairing
+    }
+
+    /// Every plausible bang for `flash`, best first.
+    private func candidates(
+        for flash: FlashCandidate, audio: [AudioTransientCandidate], config: PairingConfig
+    ) -> [Candidate] {
+        var found: [Candidate] = []
+        for (index, transient) in audio.enumerated() {
+            let deltaT = transient.onsetTime.seconds - flash.onsetTime.seconds
+            guard deltaT >= config.minDeltaT, deltaT <= config.maxDeltaT else { continue }
+            found.append(Candidate(audioIndex: index, pairing: BurstPairing(
+                flash: flash, audio: transient, deltaT: deltaT,
+                pairingConfidence: confidence(flash: flash, audio: transient)
+            )))
+        }
+        return found.sorted { lhs, rhs in
+            if lhs.pairing.pairingConfidence != rhs.pairing.pairingConfidence {
+                return lhs.pairing.pairingConfidence > rhs.pairing.pairingConfidence
+            }
+            return lhs.pairing.deltaT < rhs.pairing.deltaT
+        }
+    }
+
+    private func burst(_ chosen: Candidate, among all: [Candidate]) -> PairedBurst {
+        PairedBurst(
+            best: chosen.pairing,
+            alternatives: all.filter { $0.audioIndex != chosen.audioIndex }.map(\.pairing)
+        )
+    }
+
+    /// The delay most flashes agree on, or nil when too few do. Each flash votes once per 0.1 s
+    /// bin, with its best bang within the tolerance; the best-supported bin wins.
+    private func usualDelay(
+        flashes: [FlashCandidate], audio: [AudioTransientCandidate], config: PairingConfig
+    ) -> Double? {
+        let step = 0.1
+        guard flashes.count >= config.minConsistentFlashes, config.maxDeltaT > config.minDeltaT else { return nil }
+        let binCount = Int(((config.maxDeltaT - config.minDeltaT) / step).rounded(.up)) + 1
+        var scores = [Double](repeating: 0, count: binCount)
+        var supports = [Int](repeating: 0, count: binCount)
+
+        for flash in flashes {
+            var votes = [Double](repeating: 0, count: binCount)
             for transient in audio {
                 let deltaT = transient.onsetTime.seconds - flash.onsetTime.seconds
                 guard deltaT >= config.minDeltaT, deltaT <= config.maxDeltaT else { continue }
-                pairings.append(BurstPairing(
-                    flash: flash,
-                    audio: transient,
-                    deltaT: deltaT,
-                    pairingConfidence: confidence(flash: flash, audio: transient)
-                ))
+                let low = (deltaT - config.delayTolerance - config.minDeltaT) / step
+                let high = (deltaT + config.delayTolerance - config.minDeltaT) / step
+                let first = Swift.max(0, Int(low.rounded(.up)))
+                let last = Swift.min(binCount - 1, Int(high.rounded(.down)))
+                guard first <= last else { continue }
+                let weight = confidence(flash: flash, audio: transient)
+                for bin in first...last { votes[bin] = Swift.max(votes[bin], weight) }
             }
-            guard !pairings.isEmpty else { continue }
-            pairings.sort { lhs, rhs in
-                if lhs.pairingConfidence != rhs.pairingConfidence {
-                    return lhs.pairingConfidence > rhs.pairingConfidence
-                }
-                return lhs.deltaT < rhs.deltaT
+            for bin in votes.indices where votes[bin] > 0 {
+                scores[bin] += votes[bin]
+                supports[bin] += 1
             }
-            results.append(PairedBurst(best: pairings[0], alternatives: Array(pairings.dropFirst())))
         }
-        return results
+
+        guard let best = scores.max(), best > 0,
+              let start = scores.firstIndex(where: { $0 >= best - 1e-9 }) else { return nil }
+        // Equally good neighbors form a plateau; its middle is the most central delay.
+        var end = start
+        while end + 1 < binCount, scores[end + 1] >= best - 1e-9 { end += 1 }
+        let middle = (start + end) / 2
+        guard supports[middle] >= config.minConsistentFlashes else { return nil }
+        return config.minDeltaT + Double(middle) * step
     }
 
     /// Rebuilds a pairing with a user-chosen audio transient (manual correction).

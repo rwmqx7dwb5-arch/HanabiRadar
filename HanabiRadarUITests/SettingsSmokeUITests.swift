@@ -19,9 +19,7 @@ final class SettingsSmokeUITests: XCTestCase {
 
         XCTAssertTrue(element(app, "root-title").waitForExistence(timeout: 30))
 
-        let goButton = element(app, "go-settings")
-        XCTAssertTrue(goButton.waitForExistence(timeout: 10), "Settings entry should exist")
-        goButton.tap()
+        app.openTab(.settings)
 
         XCTAssertTrue(
             element(app, "settings-view").waitForExistence(timeout: 10),

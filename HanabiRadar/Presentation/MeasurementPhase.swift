@@ -16,13 +16,15 @@ enum MeasurementPhase: Equatable {
     /// No microphone: flashes are seen, but a distance can never be worked out.
     case soundUnavailable
     case waitingForFlash
+    /// A flash was seen and its bang is on the way (earlier bursts may already be measured).
     case waitingForBang
+    /// At least one burst is measured and none is pending.
     case ready
     case analyzing
 
     static func resolve(
         stage: CaptureStage, capability: MeasurementCapability,
-        flashCount: Int, bangCount: Int, analyzing: Bool
+        measuredCount: Int, awaitingSound: Bool, analyzing: Bool
     ) -> MeasurementPhase {
         if analyzing { return .analyzing }
         if capability == .unavailable { return .cameraBlocked }
@@ -32,7 +34,7 @@ enum MeasurementPhase: Equatable {
         case .running: break
         }
         if capability == .directionOnly { return .soundUnavailable }
-        if flashCount == 0 { return .waitingForFlash }
-        return bangCount == 0 ? .waitingForBang : .ready
+        if awaitingSound { return .waitingForBang }
+        return measuredCount == 0 ? .waitingForFlash : .ready
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import HanabiCore
 
 /// Shared look of the app: a night sky, translucent cards and warm firework accents. The app
 /// is used outdoors in the dark, so it is dark-only (set once in `RootView`).
@@ -12,7 +13,8 @@ enum Theme {
     static let rose = Color(red: 1.00, green: 0.50, blue: 0.67)
     static let sky = Color(red: 0.50, green: 0.78, blue: 1.00)
 
-    static let cardFill = Color.white.opacity(0.08)
+    /// Opaque, so the stars behind a card never speckle its text.
+    static let cardFill = Color(red: 0.16, green: 0.13, blue: 0.25)
     static let cardStroke = Color.white.opacity(0.10)
     static let cornerRadius: CGFloat = 20
 }
@@ -23,7 +25,38 @@ struct NightBackground: View {
         LinearGradient(
             colors: [Theme.nightTop, Theme.nightBottom], startPoint: .top, endPoint: .bottom
         )
+        .overlay(Stars())
         .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    /// Faint fixed stars, denser toward the top. Drawn once: nothing here animates.
+    private struct Stars: View {
+        /// x, y as fractions of the size, then the radius in points and the opacity.
+        private static let stars: [(x: Double, y: Double, radius: Double, opacity: Double)] = {
+            var generator = SplitMix64(seed: 7)
+            return (0..<70).map { _ in
+                let height = Double.random(in: 0...1, using: &generator)
+                return (
+                    x: Double.random(in: 0...1, using: &generator),
+                    y: height * height * 0.8,
+                    radius: Double.random(in: 0.5...1.2, using: &generator),
+                    opacity: Double.random(in: 0.12...0.45, using: &generator)
+                )
+            }
+        }()
+
+        var body: some View {
+            Canvas { context, size in
+                for star in Self.stars {
+                    let frame = CGRect(
+                        x: star.x * Double(size.width), y: star.y * Double(size.height),
+                        width: star.radius * 2, height: star.radius * 2
+                    )
+                    context.fill(Path(ellipseIn: frame), with: .color(.white.opacity(star.opacity)))
+                }
+            }
+        }
     }
 }
 
@@ -60,6 +93,55 @@ struct PrimaryButtonStyle: ButtonStyle {
                 Capsule().fill(Color.white.opacity(0.15))
             }
         }
+    }
+}
+
+/// A round icon button that stays legible on top of the camera picture.
+struct OverlayIconLabel: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.headline)
+            .foregroundStyle(.white)
+            .frame(width: 44, height: 44)
+            .background(.black.opacity(0.5), in: Circle())
+            .overlay(Circle().strokeBorder(.white.opacity(0.16)))
+            .contentShape(Circle())
+    }
+}
+
+/// The title of a card, announced as a heading.
+struct CardTitle: View {
+    let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) { self.title = title }
+
+    var body: some View {
+        Text(title)
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A label with its value at the trailing edge, inside a card.
+struct ValueRow: View {
+    let label: LocalizedStringKey
+    let value: String
+
+    init(_ label: LocalizedStringKey, _ value: String) {
+        self.label = label
+        self.value = value
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).foregroundStyle(.secondary)
+            Spacer(minLength: 12)
+            Text(verbatim: value).multilineTextAlignment(.trailing)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
     }
 }
 

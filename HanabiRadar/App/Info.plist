@@ -44,6 +44,8 @@
     <string>観測地点を基準に花火の位置を計算するために現在地を使用します。</string>
     <key>NSMotionUsageDescription</key>
     <string>iPhoneの向きと角度を測定するためにモーションセンサーを使用します。</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>共有メニューから結果の画像を写真に保存するために使用します。</string>
     <key>GADApplicationIdentifier</key>
     <string>$(ADMOB_APP_ID)</string>
     <key>HanabiInterstitialAdUnitID</key>

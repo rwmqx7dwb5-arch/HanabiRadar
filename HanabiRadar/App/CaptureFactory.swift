@@ -8,7 +8,7 @@ import HanabiCapture
 enum CaptureFactory {
     static func makeUnifiedBackend() -> UnifiedCaptureBackend {
         if AppLaunch.useMockSensors {
-            return MockUnifiedCaptureBackend()
+            return AppLaunch.demoCapture ? DemoCaptureBackend() : MockUnifiedCaptureBackend()
         }
         return DeviceUnifiedCaptureSession()
     }

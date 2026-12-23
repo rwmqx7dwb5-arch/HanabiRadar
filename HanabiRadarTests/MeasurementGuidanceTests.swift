@@ -7,20 +7,20 @@ final class MeasurementGuidanceTests: XCTestCase {
 
     private func phase(
         _ stage: CaptureStage = .running, _ capability: MeasurementCapability = .full,
-        flashes: Int = 0, bangs: Int = 0, analyzing: Bool = false
+        measured: Int = 0, awaiting: Bool = false, analyzing: Bool = false
     ) -> MeasurementPhase {
         .resolve(
-            stage: stage, capability: capability, flashCount: flashes, bangCount: bangs, analyzing: analyzing
+            stage: stage, capability: capability, measuredCount: measured, awaitingSound: awaiting, analyzing: analyzing
         )
     }
 
     func testNormalFlow() {
         XCTAssertEqual(phase(.preparing), .preparing)
         XCTAssertEqual(phase(), .waitingForFlash)
-        XCTAssertEqual(phase(bangs: 2), .waitingForFlash, "a bang alone can't be paired")
-        XCTAssertEqual(phase(flashes: 1), .waitingForBang)
-        XCTAssertEqual(phase(flashes: 1, bangs: 1), .ready)
-        XCTAssertEqual(phase(flashes: 1, bangs: 1, analyzing: true), .analyzing)
+        XCTAssertEqual(phase(awaiting: true), .waitingForBang)
+        XCTAssertEqual(phase(measured: 1), .ready)
+        XCTAssertEqual(phase(measured: 1, awaiting: true), .waitingForBang, "the next firework counts up again")
+        XCTAssertEqual(phase(measured: 1, analyzing: true), .analyzing)
     }
 
     func testCameraDenialIsNotReportedAsAGenericFailure() {
@@ -29,11 +29,11 @@ final class MeasurementGuidanceTests: XCTestCase {
     }
 
     func testMicrophoneDenialNeverPromisesAnAnalysis() {
-        XCTAssertEqual(phase(.running, .directionOnly, flashes: 3), .soundUnavailable)
+        XCTAssertEqual(phase(.running, .directionOnly, awaiting: true), .soundUnavailable)
     }
 
     func testManualLocationStillMeasures() {
-        XCTAssertEqual(phase(.running, .manualLocation, flashes: 1, bangs: 1), .ready)
+        XCTAssertEqual(phase(.running, .manualLocation, measured: 1), .ready)
     }
 
     func testSightGeometryKeepsTheTrueAngleAndFits() {

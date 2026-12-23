@@ -20,7 +20,7 @@ final class DiagnosticsSmokeUITests: XCTestCase {
 
         XCTAssertTrue(element(app, "root-title").waitForExistence(timeout: 30))
 
-        element(app, "go-settings").tap()
+        app.openTab(.settings)
         XCTAssertTrue(element(app, "settings-view").waitForExistence(timeout: 10))
         let entry = app.scrollTo("go-diagnostics")
         XCTAssertTrue(entry.exists, "diagnostics entry should be offered in test builds")

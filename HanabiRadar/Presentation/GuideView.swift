@@ -7,37 +7,38 @@ struct GuideView: View {
     let onFinish: () -> Void
 
     @State private var page = 0
+    private let pageCount = 3
 
-    private struct Page {
-        let symbol: String
-        let tint: Color
-        let title: LocalizedStringKey
-        let message: LocalizedStringKey
-    }
-
-    private let pages = [
-        Page(
-            symbol: "camera.viewfinder", tint: Theme.ember, title: "花火にカメラを向ける",
-            message: "花火が開く場所が画面に入るように iPhone を構え、できるだけ動かさずに待ちます。"
-        ),
-        Page(
-            symbol: "timer", tint: Theme.rose, title: "光と音の差で距離がわかる",
-            message: "音は光よりずっと遅く届きます。発光から爆発音までの時間差で、花火までの距離を推定します。"
-        ),
-        Page(
-            symbol: "lock.shield", tint: Theme.sky, title: "カメラ・マイク・位置情報を使います",
-            message: "映像と音声は端末内だけで解析し、送信しません。位置の座標は、気温と標高の取得にのみ送信します。"
-        ),
-    ]
-
-    private var isLastPage: Bool { page == pages.count - 1 }
+    private var isLastPage: Bool { page == pageCount - 1 }
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                Button("スキップ", action: onFinish)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 14)
+                    .opacity(isLastPage ? 0 : 1)
+                    .disabled(isLastPage)
+                    .accessibilityHidden(isLastPage)
+                    .accessibilityIdentifier("guide-skip")
+            }
+
             TabView(selection: $page) {
-                ForEach(pages.indices, id: \.self) { index in
-                    pageView(pages[index]).tag(index)
-                }
+                pageView(
+                    title: "花火にカメラを向ける",
+                    message: "花火が開く場所が画面に入るように iPhone を構え、できるだけ動かさずに待ちます。"
+                ) { AimIllustration() }.tag(0)
+                pageView(
+                    title: "光と音の差で距離がわかる",
+                    message: "音は光よりずっと遅く届きます。発光から爆発音までの時間差で、花火までの距離を推定します。"
+                ) { SoundDelayIllustration() }.tag(1)
+                pageView(
+                    title: "カメラ・マイク・位置情報を使います",
+                    message: "映像と音声は端末内だけで解析し、送信しません。位置の座標は、気温と標高の取得にのみ送信します。"
+                ) { sensorList }.tag(2)
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
 
@@ -62,26 +63,164 @@ struct GuideView: View {
         .background(NightBackground())
     }
 
-    private func pageView(_ page: Page) -> some View {
+    private func pageView<Illustration: View>(
+        title: LocalizedStringKey, message: LocalizedStringKey, @ViewBuilder illustration: () -> Illustration
+    ) -> some View {
         ScrollView {
             VStack(spacing: 20) {
-                Image(systemName: page.symbol)
-                    .font(.system(size: 72, weight: .light))
-                    .foregroundStyle(page.tint)
-                    .frame(height: 150)
-                    .accessibilityHidden(true)
-                Text(page.title)
+                illustration()
+                    .frame(maxWidth: 420, minHeight: 280)
+                Text(title)
                     .font(.title.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text(page.message)
+                Text(message)
                     .font(.body)
                     .foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, 28)
-            .padding(.top, 56)
             .padding(.bottom, 56)
             .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var sensorList: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            sensorRow("camera", Theme.ember, "カメラ", "光った瞬間と方向をとらえます")
+            sensorRow("mic", Theme.rose, "マイク", "爆発音が届いた瞬間をとらえます")
+            sensorRow("location", Theme.sky, "位置情報", "花火の場所を地図に示します")
+        }
+        .cardStyle()
+    }
+
+    private func sensorRow(
+        _ symbol: String, _ tint: Color, _ name: LocalizedStringKey, _ purpose: LocalizedStringKey
+    ) -> some View {
+        HStack(spacing: 16) {
+            Image(systemName: symbol)
+                .font(.title2)
+                .foregroundStyle(tint)
+                .frame(width: 36)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.headline)
+                Text(purpose)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Fireworks framed by the same brackets the measurement screen shows.
+private struct AimIllustration: View {
+    var body: some View {
+        FireworkCanvas()
+            .overlay {
+                ViewfinderBrackets()
+                    .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .frame(width: 190, height: 190)
+                    .offset(y: -12)
+            }
+            .frame(height: 280)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Four corner brackets.
+struct ViewfinderBrackets: Shape {
+    func path(in rect: CGRect) -> Path {
+        let arm = min(rect.width, rect.height) * 0.18
+        var path = Path()
+        let corners = [
+            (CGPoint(x: rect.minX, y: rect.minY), 1.0, 1.0), (CGPoint(x: rect.maxX, y: rect.minY), -1.0, 1.0),
+            (CGPoint(x: rect.maxX, y: rect.maxY), -1.0, -1.0), (CGPoint(x: rect.minX, y: rect.maxY), 1.0, -1.0),
+        ]
+        for (corner, right, down) in corners {
+            path.move(to: CGPoint(x: corner.x + arm * CGFloat(right), y: corner.y))
+            path.addLine(to: corner)
+            path.addLine(to: CGPoint(x: corner.x, y: corner.y + arm * CGFloat(down)))
+        }
+        return path
+    }
+}
+
+/// Light arrives at once, sound spreads slowly: a burst whose sound ring reaches the viewer
+/// while the seconds count up.
+private struct SoundDelayIllustration: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let delay = 3.0
+    private let pause = 1.6
+
+    var body: some View {
+        Group {
+            if reduceMotion || AppLaunch.isUITest {
+                scene(elapsed: delay * 0.7)
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+                    scene(elapsed: timeline.date.timeIntervalSinceReferenceDate
+                        .truncatingRemainder(dividingBy: delay + pause))
+                }
+            }
+        }
+        .frame(height: 280)
+        .accessibilityHidden(true)
+    }
+
+    private func scene(elapsed: Double) -> some View {
+        let shown = min(elapsed, delay)
+        return Canvas { context, size in
+            let burst = CGPoint(x: Double(size.width) * 0.74, y: Double(size.height) * 0.26)
+            let viewer = CGPoint(x: Double(size.width) * 0.18, y: Double(size.height) * 0.80)
+            let distance = hypot(Double(burst.x - viewer.x), Double(burst.y - viewer.y))
+            let heading = Angle(radians: atan2(Double(viewer.y - burst.y), Double(viewer.x - burst.x)))
+
+            var sight = Path()
+            sight.move(to: burst)
+            sight.addLine(to: viewer)
+            context.stroke(sight, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
+
+            for ring in 0..<3 {
+                let radius = distance * shown / delay - Double(ring) * 14
+                guard radius > 0 else { continue }
+                // Only the part heading for the viewer; whole rings would be cut off at the edges.
+                var wave = Path()
+                wave.addArc(
+                    center: burst, radius: radius, startAngle: heading - .degrees(24), endAngle: heading + .degrees(24),
+                    clockwise: false
+                )
+                context.stroke(
+                    wave, with: .color(Theme.rose.opacity(0.9 - Double(ring) * 0.25)),
+                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                )
+            }
+            for ray in 0..<14 {
+                let angle = Double(ray) / 14 * 2 * .pi
+                var path = Path()
+                path.move(to: CGPoint(x: Double(burst.x) + cos(angle) * 8, y: Double(burst.y) + sin(angle) * 8))
+                path.addLine(to: CGPoint(x: Double(burst.x) + cos(angle) * 26, y: Double(burst.y) + sin(angle) * 26))
+                context.stroke(path, with: .color(Theme.ember), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            }
+            context.draw(
+                Text(Image(systemName: "figure.stand")).font(.system(size: 44)).foregroundStyle(Theme.sky), at: viewer
+            )
+            context.draw(
+                Text(verbatim: Formatting.seconds(shown))
+                    .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(elapsed >= delay ? Theme.ember : .white),
+                at: CGPoint(x: Double(size.width) * 0.66, y: Double(size.height) * 0.80)
+            )
+            context.draw(
+                Text(verbatim: elapsed >= delay
+                    ? "≈ " + Formatting.roughDistance(meters: delay * LiveMeasurements.soundSpeed, metric: true)
+                    : " ")
+                    .font(.headline).foregroundStyle(Theme.ember),
+                at: CGPoint(x: Double(size.width) * 0.66, y: Double(size.height) * 0.93)
+            )
         }
     }
 }

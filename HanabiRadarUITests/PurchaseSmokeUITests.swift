@@ -20,7 +20,7 @@ final class PurchaseSmokeUITests: XCTestCase {
 
         XCTAssertTrue(element(app, "root-title").waitForExistence(timeout: 30))
 
-        element(app, "go-settings").tap()
+        app.openTab(.settings)
         let goButton = element(app, "go-purchase")
         XCTAssertTrue(goButton.waitForExistence(timeout: 10), "Purchase entry should exist")
         goButton.tap()

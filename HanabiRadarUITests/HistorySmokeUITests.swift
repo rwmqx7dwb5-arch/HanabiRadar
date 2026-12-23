@@ -20,9 +20,7 @@ final class HistorySmokeUITests: XCTestCase {
 
         XCTAssertTrue(element(app, "root-title").waitForExistence(timeout: 30))
 
-        let goButton = app.scrollTo("go-history")
-        XCTAssertTrue(goButton.exists, "History entry should exist")
-        goButton.tap()
+        app.openTab(.history)
 
         XCTAssertTrue(
             element(app, "history-view").waitForExistence(timeout: 10),

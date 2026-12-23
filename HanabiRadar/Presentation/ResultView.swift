@@ -2,32 +2,36 @@ import SwiftUI
 import MapKit
 import HanabiCore
 
-/// Renders a burst estimate honestly: every value is labelled an estimate, the coordinate
+/// Renders a session's bursts honestly: every value is labelled an estimate, the coordinate
 /// precision is gated by the uncertainty, MSL / relative / above-ground heights are
 /// distinguished, and the launch site is explicitly not claimed from one burst
 /// (commissioning §4, §13, §14, §15).
 ///
-/// This is a thin view over the tested core: `EstimateReporter` makes the honesty
-/// decisions and `Formatting` turns them into strings, both unit-tested, so the view only
-/// lays out text. Written on Windows without Xcode — this SwiftUI layer is build-verified
-/// by the iOS CI, not compiled in the authoring environment.
+/// This is a thin view over the tested core: `EstimateReporter` makes the honesty decisions and
+/// `Formatting` turns them into strings, both unit-tested, so the view only lays out text. It
+/// opens on the most confident burst; choosing another one updates everything above and below.
 struct ResultView: View {
-    let estimate: BurstEstimate
-    let uncertainty: UncertaintyResult
+    let result: SessionAnalyzer.Result
     var metric = true
-    /// Set when live WeatherKit data fed the estimate: Apple requires its attribution beside it.
-    var showsWeatherAttribution = false
-    /// When present, offers a link to the result map (observer, subpoint, 95% circle).
-    var mapModel: BurstMapModel?
     /// When present, offers exporting this session as a replayable recording (§23).
     var recording: RecordingFile?
-    /// When present, summarizes every burst of the session, not just the one shown on top.
-    var session: SessionSummary?
-    /// Air temperature used for the sound speed, when known.
-    var temperatureCelsius: Double?
 
+    private enum Viewpoint: Hashable { case above, side }
+
+    @State private var selectedID: Int?
+    @State private var viewpoint = Viewpoint.above
+    @State private var shareImage: Image?
     @AppStorage("unit.temperatureFahrenheit") private var fahrenheit = false
     @State private var isPremium = false
+
+    private var selected: SessionAnalyzer.Burst {
+        result.bursts.first { $0.id == selectedID } ?? result.best
+    }
+    private var estimate: BurstEstimate { selected.estimate }
+    private var uncertainty: UncertaintyResult { selected.uncertainty }
+    private var mapModel: BurstMapModel {
+        BurstMapModel.build(observer: result.observer, estimate: estimate, uncertainty: uncertainty)
+    }
 
     private var report: BurstReport {
         EstimateReporter.report(estimate: estimate, uncertainty: uncertainty)
@@ -37,19 +41,19 @@ struct ResultView: View {
         ScrollView {
             VStack(spacing: 16) {
                 distanceCard
+                viewCard
+                if result.bursts.count > 1 {
+                    burstsCard
+                }
+                mapCard(mapModel)
                 if report.confidenceCategory != .high {
                     tipCard
                 }
-                sightCard
-                if let mapModel {
-                    mapCard(mapModel)
-                }
                 positionCard
-                if let session {
-                    sessionCard(session)
-                }
+                launchAreaCard(result.summary)
                 detailCard
-                if showsWeatherAttribution {
+                if result.weatherLive {
+                    // Apple requires its attribution beside anything derived from WeatherKit.
                     WeatherAttributionView().cardStyle()
                 }
                 if let recording {
@@ -70,28 +74,60 @@ struct ResultView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: Formatting.shareText(estimate: estimate, uncertainty: uncertainty, metric: metric)) {
-                    Label("結果を共有", systemImage: "square.and.arrow.up")
-                }
-                .accessibilityIdentifier("share-result")
+                shareButton
+                    .accessibilityIdentifier("share-result")
             }
         }
         .task { isPremium = await PurchaseServices.shared.isPremium() }
+        .task(id: ShareKey(burst: selected.id, metric: metric)) {
+            shareImage = ShareCard(summary: selected.summary, metric: metric).rendered()
+        }
+    }
+
+    private struct ShareKey: Equatable {
+        var burst: Int
+        var metric: Bool
+    }
+
+    /// Shares a picture with the text, or just the text until the picture is drawn.
+    @ViewBuilder
+    private var shareButton: some View {
+        let text = Formatting.shareText(estimate: estimate, uncertainty: uncertainty, metric: metric)
+        if let shareImage {
+            ShareLink(
+                item: shareImage, message: Text(verbatim: text),
+                preview: SharePreview(Text(verbatim: "Hanabi Radar"), image: shareImage)
+            ) {
+                Label("結果を共有", systemImage: "square.and.arrow.up")
+            }
+        } else {
+            ShareLink(item: text) {
+                Label("結果を共有", systemImage: "square.and.arrow.up")
+            }
+        }
     }
 
     // MARK: - Cards
 
     private var distanceCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("花火までの距離（推定）")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("result-view")
+            HStack {
+                Text("花火までの距離（推定）")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("result-view")
+                Spacer()
+                if result.bursts.count > 1 {
+                    Text("\(selected.id) 発目")
+                        .font(.subheadline.weight(.semibold))
+                }
+            }
             Text(verbatim: Formatting.distance(meters: uncertainty.distanceMedian, metric: metric))
                 .font(.system(size: 60, weight: .bold, design: .rounded))
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
                 .foregroundStyle(Theme.ember)
+                .contentTransition(.numericText())
             Text("95％の範囲: \(distance(uncertainty.distanceLow95)) – \(distance(uncertainty.distanceHigh95))")
                 .font(.subheadline)
             confidenceBadge
@@ -102,32 +138,17 @@ struct ResultView: View {
     /// Icon, words and number together, so the level never depends on color alone.
     private var confidenceBadge: some View {
         let percent = Int((report.confidence * 100).rounded())
+        let color = ConfidenceStyle.color(report.confidenceCategory)
         return Label {
             Text("信頼度 \(Formatting.confidenceLabel(report.confidenceCategory))（\(percent)％）")
         } icon: {
-            Image(systemName: confidenceSymbol)
+            Image(systemName: ConfidenceStyle.symbol(report.confidenceCategory))
         }
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(confidenceColor)
+        .foregroundStyle(color)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(confidenceColor.opacity(0.16), in: Capsule())
-    }
-
-    private var confidenceSymbol: String {
-        switch report.confidenceCategory {
-        case .high: return "checkmark.seal.fill"
-        case .medium: return "circle.lefthalf.filled"
-        case .low: return "exclamationmark.triangle.fill"
-        }
-    }
-
-    private var confidenceColor: Color {
-        switch report.confidenceCategory {
-        case .high: return .green
-        case .medium: return .yellow
-        case .low: return .orange
-        }
+        .background(color.opacity(0.16), in: Capsule())
     }
 
     private var tipCard: some View {
@@ -146,11 +167,26 @@ struct ResultView: View {
         .cardStyle()
     }
 
-    private var sightCard: some View {
+    /// Where the burst was, from above or from the side.
+    private var viewCard: some View {
         VStack(alignment: .leading, spacing: 16) {
-            SightDiagram(
-                horizontalMeters: estimate.horizontalDistance, heightMeters: estimate.relativeHeight, metric: metric
-            )
+            Picker("見る向き", selection: $viewpoint) {
+                Text("上から").tag(Viewpoint.above)
+                Text("横から").tag(Viewpoint.side)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("viewpoint-picker")
+            switch viewpoint {
+            case .above:
+                RadarPlot(bursts: result.bursts.map(\.summary), selectedID: selected.id, metric: metric)
+                    .frame(maxWidth: 340)
+                    .frame(maxWidth: .infinity)
+            case .side:
+                SightDiagram(
+                    horizontalMeters: estimate.horizontalDistance, heightMeters: estimate.relativeHeight,
+                    metric: metric
+                )
+            }
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 135), spacing: 16, alignment: .topLeading)],
                 alignment: .leading, spacing: 16
@@ -166,6 +202,19 @@ struct ResultView: View {
             Text(verbatim: Formatting.heightLine(estimate: estimate, metric: metric))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+        }
+        .cardStyle()
+    }
+
+    private var burstsCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CardTitle("測定した花火")
+            Text("選ぶと、その花火の結果を表示します。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            BurstList(bursts: result.bursts.map(\.summary), metric: metric, selectedID: selected.id) { id in
+                withAnimation(.snappy) { selectedID = id }
+            }
         }
         .cardStyle()
     }
@@ -196,15 +245,16 @@ struct ResultView: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
             .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
         }
+        .id(selected.id)        // `initialPosition` applies once per map
         .buttonStyle(.plain)
         .accessibilityIdentifier("result-map-link")
     }
 
     private var positionCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            cardTitle("爆発地点の直下（推定）")
-            row("緯度経度", Formatting.coordinate(estimate.subpoint, precision: report.horizontalPrecision))
-            row("95%範囲", String(localized: "半径約 \(distance(report.horizontalRadius95Meters))"))
+            CardTitle("爆発地点の直下（推定）")
+            ValueRow("緯度経度", Formatting.coordinate(estimate.subpoint, precision: report.horizontalPrecision))
+            ValueRow("95%範囲", String(localized: "半径約 \(distance(report.horizontalRadius95Meters))"))
             if report.horizontalPrecision == .areaOnly {
                 Text("信頼度が低い / 範囲が広いため、鋭い点ではなく区域として表示しています。")
                     .font(.footnote)
@@ -214,17 +264,13 @@ struct ResultView: View {
         .cardStyle()
     }
 
-    private func sessionCard(_ session: SessionSummary) -> some View {
+    private func launchAreaCard(_ session: SessionSummary) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            cardTitle("今回の測定全体")
-            row("推定できた花火", String(localized: "\(session.burstCount) 発"))
-            row("推定打ち上げ区域", String(localized: "\(session.clusters.count) か所"))
-            if session.burstCount > 1 {
-                Text("上の結果は、最も信頼できる 1 発のものです。")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            if session.clusters.isEmpty {
+            CardTitle("推定打ち上げ区域")
+            if let area = session.clusters.first {
+                ValueRow("区域の数", String(localized: "\(session.clusters.count) か所"))
+                ValueRow("最大の区域の半径（95%）", distance(area.confidenceRadiusMeters))
+            } else {
                 Text("打ち上げ区域の推定には、同じ場所から上がる花火を何発か続けて測る必要があります。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -236,16 +282,14 @@ struct ResultView: View {
     /// The extra error figures are a premium feature (§18); the estimate itself is identical.
     private var detailCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            cardTitle("詳細な誤差情報")
+            CardTitle("詳細な誤差情報")
             if isPremium {
-                row("主な誤差要因", Formatting.dominantFactorLabel(report.dominantFactor))
-                row("高度の95%範囲", "\(distance(uncertainty.altitudeLow95)) – \(distance(uncertainty.altitudeHigh95))")
-                row("誤差楕円（長径 × 短径）", ellipseText)
-                row("音速", String(format: "%.1f m/s", estimate.effectiveSoundSpeed))
-                if let temperatureCelsius {
-                    row("気温", Formatting.temperature(celsius: temperatureCelsius, fahrenheit: fahrenheit))
-                }
-                row("計算の試行回数", "\(uncertainty.sampleCount)")
+                ValueRow("主な誤差要因", Formatting.dominantFactorLabel(report.dominantFactor))
+                ValueRow("高度の95%範囲", "\(distance(uncertainty.altitudeLow95)) – \(distance(uncertainty.altitudeHigh95))")
+                ValueRow("誤差楕円（長径 × 短径）", ellipseText)
+                ValueRow("音速", String(format: "%.1f m/s", estimate.effectiveSoundSpeed))
+                ValueRow("気温", Formatting.temperature(celsius: result.temperatureCelsius, fahrenheit: fahrenheit))
+                ValueRow("計算の試行回数", "\(uncertainty.sampleCount)")
             } else {
                 NavigationLink {
                     PurchaseView(service: PurchaseServices.shared)
@@ -275,12 +319,6 @@ struct ResultView: View {
         Formatting.distance(meters: meters, metric: metric)
     }
 
-    private func cardTitle(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .font(.headline)
-            .accessibilityAddTraits(.isHeader)
-    }
-
     private func metricTile(_ label: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
@@ -291,42 +329,25 @@ struct ResultView: View {
         }
         .accessibilityElement(children: .combine)
     }
-
-    private func row(_ label: LocalizedStringKey, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label).foregroundStyle(.secondary)
-            Spacer(minLength: 12)
-            Text(verbatim: value).multilineTextAlignment(.trailing)
-        }
-        .font(.subheadline)
-        .accessibilityElement(children: .combine)
-    }
 }
 
-/// A result computed from fixed inputs, so people can see what a measurement yields before
+/// A session computed from fixed inputs, so people can see what a measurement yields before
 /// their first one. It runs the real core and is clearly labelled as a sample.
 struct DemoResultScreen: View {
     @AppStorage("unit.distanceMetric") private var metric = true
-    /// Static so the Monte Carlo run happens once, when the screen first draws.
-    private static let sample = DemoEstimate.sample()
 
     var body: some View {
-        let sample = Self.sample
-        return ResultView(
-            estimate: sample.estimate, uncertainty: sample.uncertainty, metric: metric,
-            mapModel: BurstMapModel.build(
-                observer: sample.observer, estimate: sample.estimate, uncertainty: sample.uncertainty
-            )
-        )
-        .safeAreaInset(edge: .top) {
-            Text("これはサンプルです。実際の測定結果ではありません。")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.center)
-                .padding(8)
-                .frame(maxWidth: .infinity)
-                .background(Theme.ember)
-        }
+        ResultView(result: DemoEstimate.session, metric: metric)
+            .safeAreaInset(edge: .top) {
+                Text("これはサンプルです。実際の測定結果ではありません。")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .padding(8)
+                    .frame(maxWidth: .infinity)
+                    // Only behind the text: by default it would also fill the bar above.
+                    .background(Theme.ember, ignoresSafeAreaEdges: [])
+            }
     }
 }
 

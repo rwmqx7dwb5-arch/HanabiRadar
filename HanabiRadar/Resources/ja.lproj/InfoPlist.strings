@@ -5,3 +5,4 @@
 "NSLocationWhenInUseUsageDescription" = "観測地点を基準に花火の位置を計算するために現在地を使用します。";
 "NSUserTrackingUsageDescription" = "パーソナライズされた広告を表示するために、広告用識別子の使用許可をお願いすることがあります。許可しなくてもアプリは同じ精度でご利用いただけます。";
 "NSMotionUsageDescription" = "iPhoneの向きと角度を測定するためにモーションセンサーを使用します。";
+"NSPhotoLibraryAddUsageDescription" = "共有メニューから結果の画像を写真に保存するために使用します。";

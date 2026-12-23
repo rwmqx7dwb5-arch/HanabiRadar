@@ -6,3 +6,4 @@
 "NSLocationWhenInUseUsageDescription" = "Used to compute the firework's position relative to your observation point.";
 "NSUserTrackingUsageDescription" = "We may ask permission to use the advertising identifier so we can show personalized ads. The app works the same, with the same accuracy, if you decline.";
 "NSMotionUsageDescription" = "Used to measure the iPhone's orientation and angle.";
+"NSPhotoLibraryAddUsageDescription" = "Used to save a result picture to Photos from the share menu.";

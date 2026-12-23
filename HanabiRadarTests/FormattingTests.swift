@@ -16,6 +16,22 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(Formatting.distance(meters: 100, metric: false), "328 ft")
     }
 
+    func testRoughDistanceDoesNotOverstatePrecision() {
+        XCTAssertEqual(Formatting.roughDistance(meters: 863, metric: true), "860 m")
+        XCTAssertEqual(Formatting.roughDistance(meters: 997, metric: true), "1.0 km")
+        XCTAssertEqual(Formatting.roughDistance(meters: 1376, metric: true), "1.4 km")
+        XCTAssertEqual(Formatting.roughDistance(meters: 100, metric: false), "350 ft")
+        XCTAssertEqual(Formatting.roughDistance(meters: 1609.344, metric: false), "1.0 mi")
+    }
+
+    func testShortDistanceDropsNeedlessZeros() {
+        XCTAssertEqual(Formatting.shortDistance(meters: 500, metric: true), "500 m")
+        XCTAssertEqual(Formatting.shortDistance(meters: 1000, metric: true), "1 km")
+        XCTAssertEqual(Formatting.shortDistance(meters: 1500, metric: true), "1.5 km")
+        XCTAssertEqual(Formatting.shortDistance(meters: 0.25 * 1609.344, metric: false), "0.25 mi")
+        XCTAssertEqual(Formatting.shortDistance(meters: 1000 * 0.3048, metric: false), "1000 ft")
+    }
+
     func testDistanceLineShowsInterval() {
         let line = Formatting.distanceLine(median: 1840, low95: 1770, high95: 1910, metric: true, language: .ja)
         XCTAssertEqual(line, "1.84 km（1.77 km–1.91 km）")
