@@ -67,7 +67,7 @@ struct HomeView: View {
                 .font(.system(.largeTitle, design: .rounded).bold())
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("root-title")
-            Text("光と音のずれから、花火までの距離がその場でわかります。")
+            Text("光と音のずれで、花火までの距離がわかります。")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

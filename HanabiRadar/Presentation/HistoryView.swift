@@ -119,7 +119,7 @@ struct SessionRow: View {
                 .frame(width: 48, height: 48)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(session.startedAt, format: .dateTime.year().month().day().hour().minute())
+                Text(session.startedAt, format: dateFormat)
                     .font(.headline)
                 Text("花火 \(session.usedBurstCount) 発")
                     .font(.subheadline)
@@ -134,6 +134,12 @@ struct SessionRow: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The year only when it isn't this one, so the date normally fits on one line.
+    private var dateFormat: Date.FormatStyle {
+        let base = Date.FormatStyle.dateTime.month().day().hour().minute()
+        return Calendar.current.isDate(session.startedAt, equalTo: Date(), toGranularity: .year) ? base : base.year()
     }
 
     /// A small radar, or a plain symbol for sessions saved before bursts were kept.

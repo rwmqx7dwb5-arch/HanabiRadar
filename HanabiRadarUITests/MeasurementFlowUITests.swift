@@ -117,6 +117,7 @@ final class MeasurementFlowUITests: XCTestCase {
         let next = app.byID("guide-next")
         XCTAssertTrue(next.waitForExistence(timeout: 30))
         for page in 1...3 {
+            Thread.sleep(forTimeInterval: 1)       // let the page finish sliding in
             snapshot("30-guide-\(page)")
             next.tap()
         }

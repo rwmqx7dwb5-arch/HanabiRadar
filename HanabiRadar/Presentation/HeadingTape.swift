@@ -48,7 +48,7 @@ struct HeadingTape: View {
         if let aim = model.aim {
             VStack(spacing: 4) {
                 strip(aim)
-                    .frame(height: 34)
+                    .frame(height: 40)
                 HStack(spacing: 14) {
                     Label {
                         Text(verbatim: Formatting.azimuth(aim.azimuthDegrees))
@@ -89,12 +89,12 @@ struct HeadingTape: View {
                     context.draw(
                         Text(verbatim: Formatting.compassName(Double(mark.degrees)))
                             .font(.footnote.bold()).foregroundStyle(.white.opacity(fade)),
-                        at: CGPoint(x: x, y: height - 21)
+                        at: CGPoint(x: x, y: height - 28)
                     )
                 }
             }
             var pointer = Path()
-            pointer.move(to: CGPoint(x: width / 2, y: height - 15))
+            pointer.move(to: CGPoint(x: width / 2, y: height - 14))
             pointer.addLine(to: CGPoint(x: width / 2, y: height))
             context.stroke(pointer, with: .color(Theme.ember), style: StrokeStyle(lineWidth: 3, lineCap: .round))
         }

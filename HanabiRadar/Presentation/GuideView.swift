@@ -177,6 +177,7 @@ private struct SoundDelayIllustration: View {
             let burst = CGPoint(x: Double(size.width) * 0.74, y: Double(size.height) * 0.26)
             let viewer = CGPoint(x: Double(size.width) * 0.18, y: Double(size.height) * 0.80)
             let distance = hypot(Double(burst.x - viewer.x), Double(burst.y - viewer.y))
+            let heading = Angle(radians: atan2(Double(viewer.y - burst.y), Double(viewer.x - burst.x)))
 
             var sight = Path()
             sight.move(to: burst)
@@ -186,11 +187,15 @@ private struct SoundDelayIllustration: View {
             for ring in 0..<3 {
                 let radius = distance * shown / delay - Double(ring) * 14
                 guard radius > 0 else { continue }
-                let frame = CGRect(
-                    x: Double(burst.x) - radius, y: Double(burst.y) - radius, width: radius * 2, height: radius * 2
+                // Only the part heading for the viewer; whole rings would be cut off at the edges.
+                var wave = Path()
+                wave.addArc(
+                    center: burst, radius: radius, startAngle: heading - .degrees(24), endAngle: heading + .degrees(24),
+                    clockwise: false
                 )
                 context.stroke(
-                    Path(ellipseIn: frame), with: .color(Theme.rose.opacity(0.8 - Double(ring) * 0.25)), lineWidth: 2.5
+                    wave, with: .color(Theme.rose.opacity(0.9 - Double(ring) * 0.25)),
+                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
                 )
             }
             for ray in 0..<14 {

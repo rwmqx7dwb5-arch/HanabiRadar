@@ -13,7 +13,8 @@ enum Theme {
     static let rose = Color(red: 1.00, green: 0.50, blue: 0.67)
     static let sky = Color(red: 0.50, green: 0.78, blue: 1.00)
 
-    static let cardFill = Color.white.opacity(0.08)
+    /// Opaque, so the stars behind a card never speckle its text.
+    static let cardFill = Color(red: 0.16, green: 0.13, blue: 0.25)
     static let cardStroke = Color.white.opacity(0.10)
     static let cornerRadius: CGFloat = 20
 }

@@ -128,9 +128,6 @@ struct ResultView: View {
                 .lineLimit(1)
                 .foregroundStyle(Theme.ember)
                 .contentTransition(.numericText())
-            RangeBar(
-                low: uncertainty.distanceLow95, middle: uncertainty.distanceMedian, high: uncertainty.distanceHigh95
-            )
             Text("95％の範囲: \(distance(uncertainty.distanceLow95)) – \(distance(uncertainty.distanceHigh95))")
                 .font(.subheadline)
             confidenceBadge
@@ -334,41 +331,6 @@ struct ResultView: View {
     }
 }
 
-/// The 95% interval as a bar, with the best estimate marked. Its scale spans half to one and a
-/// half times the estimate, so a wide interval visibly looks wide.
-private struct RangeBar: View {
-    let low: Double
-    let middle: Double
-    let high: Double
-
-    var body: some View {
-        Canvas { context, size in
-            guard middle > 0 else { return }
-            let width = Double(size.width)
-            let midY = Double(size.height) / 2
-            func x(_ value: Double) -> Double { min(max(value / middle - 0.5, 0), 1) * width }
-
-            context.fill(
-                Path(roundedRect: CGRect(x: 0, y: midY - 3, width: width, height: 6), cornerRadius: 3),
-                with: .color(.white.opacity(0.14))
-            )
-            let from = x(low)
-            context.fill(
-                Path(roundedRect: CGRect(x: from, y: midY - 3, width: max(x(high) - from, 6), height: 6), cornerRadius: 3),
-                with: .linearGradient(
-                    Gradient(colors: [Theme.ember, Theme.rose]),
-                    startPoint: .zero, endPoint: CGPoint(x: width, y: 0)
-                )
-            )
-            context.fill(
-                Path(ellipseIn: CGRect(x: x(middle) - 7, y: midY - 7, width: 14, height: 14)), with: .color(.white)
-            )
-        }
-        .frame(height: 16)
-        .accessibilityHidden(true)
-    }
-}
-
 /// A session computed from fixed inputs, so people can see what a measurement yields before
 /// their first one. It runs the real core and is clearly labelled as a sample.
 struct DemoResultScreen: View {
@@ -383,7 +345,8 @@ struct DemoResultScreen: View {
                     .multilineTextAlignment(.center)
                     .padding(8)
                     .frame(maxWidth: .infinity)
-                    .background(Theme.ember)
+                    // Only behind the text: by default it would also fill the bar above.
+                    .background(Theme.ember, ignoresSafeAreaEdges: [])
             }
     }
 }

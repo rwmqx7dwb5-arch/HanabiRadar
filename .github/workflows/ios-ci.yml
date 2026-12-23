@@ -8,8 +8,19 @@ on:
 
 jobs:
   ios-build-test:
-    name: Build & test app (iOS Simulator, unsigned)
+    name: Build & test app (${{ matrix.suite }})
     runs-on: macos-26
+    # Independent parts of one test suite, run side by side. Together they cover every test.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: unit
+            tests: -only-testing:HanabiRadarTests
+          - suite: ui-screens
+            tests: -only-testing:HanabiRadarUITests -skip-testing:HanabiRadarUITests/MeasurementFlowUITests
+          - suite: ui-flow
+            tests: -only-testing:HanabiRadarUITests/MeasurementFlowUITests
     steps:
       # Pin to a commit SHA before release for supply-chain hardening.
       - uses: actions/checkout@v4
@@ -24,6 +35,7 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
       - name: Build (generic iOS Simulator, unsigned)
+        if: matrix.suite == 'unit'
         run: |
           set -o pipefail
           xcodebuild build \
@@ -50,10 +62,11 @@ jobs:
             -scheme HanabiRadar \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -resultBundlePath build/Tests.xcresult \
+            ${{ matrix.tests }} \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
       - name: Export screenshots
-        if: always()
+        if: always() && matrix.suite == 'ui-flow'
         run: |
           xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/attachments
           python3 - <<'PY'
@@ -67,7 +80,7 @@ jobs:
                       shutil.copy(source / item["exportedFileName"], target / f"{name}.png")
           PY
       - name: Upload screenshots
-        if: always()
+        if: always() && matrix.suite == 'ui-flow'
         uses: actions/upload-artifact@v4
         with:
           name: screenshots

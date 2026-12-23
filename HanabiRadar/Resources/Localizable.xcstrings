@@ -116,9 +116,9 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Puts the fireworks on the map" } }
       }
     },
-    "光と音のずれから、花火までの距離がその場でわかります。" : {
+    "光と音のずれで、花火までの距離がわかります。" : {
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "See how far away fireworks are, right as you hear them." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "See how far away fireworks are from light and sound." } }
       }
     },
     "履歴に保存しました" : {
