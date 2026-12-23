@@ -21,9 +21,7 @@ final class WeatherAttributionSmokeUITests: XCTestCase {
 
         XCTAssertTrue(element(app, "root-title").waitForExistence(timeout: 30))
 
-        let settings = element(app, "go-settings")
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        settings.tap()
+        app.openTab(.settings)
 
         XCTAssertTrue(element(app, "settings-view").waitForExistence(timeout: 10))
 

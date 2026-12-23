@@ -8,18 +8,32 @@ import HanabiCapture
 /// estimate with Monte Carlo error bars. Pure orchestration over the tested core.
 struct SessionAnalyzer {
 
-    struct Result {
-        /// The most confident burst, shown on the result screen.
+    /// One burst of the session with its error bars.
+    struct Burst: Identifiable {
+        /// 1-based position in the session.
+        let id: Int
         var estimate: BurstEstimate
         var uncertainty: UncertaintyResult
+
+        var summary: BurstSummary { BurstSummary(id: id, estimate: estimate, uncertainty: uncertainty) }
+    }
+
+    struct Result {
+        /// Every paired burst in the order they went off; never empty.
+        var bursts: [Burst]
+        /// The most confident burst, which the result screen opens on.
+        var bestBurstID: Int
+        var best: Burst { bursts.first { $0.id == bestBurstID } ?? bursts[0] }
+        var estimate: BurstEstimate { best.estimate }
+        var uncertainty: UncertaintyResult { best.uncertainty }
         /// Representative observer for the session (the best burst's observer), used when
         /// persisting the session summary.
         var observer: GeodeticCoordinate
         /// Session-level launch-area summary aggregated over every paired burst — the input
         /// to the saved history record (§16.4).
         var summary: SessionSummary
-        /// Total sightings paired this session (the result shows the most confident one).
-        var sightingCount: Int
+        /// Total sightings paired this session.
+        var sightingCount: Int { bursts.count }
         /// True when live WeatherKit conditions were applied (so Apple's attribution must be shown).
         var weatherLive: Bool = false
         /// The air temperature at the observer used for the sound speed (a fixed fallback
@@ -69,17 +83,44 @@ struct SessionAnalyzer {
             }
         }
 
-        // Deterministic estimate for every burst (cheap: no weather/elevation providers),
-        // aggregated into the session's launch-area summary.
+        // The most confident burst goes first, so it is the one that gets the ground elevation
+        // and local weather if the network is too slow for all of them.
+        let bestIndex = sightings.indices.max(by: {
+            sightings[$0].pairingConfidence < sightings[$1].pairingConfidence
+        }) ?? sightings.startIndex
+        let order = [bestIndex] + sightings.indices.filter { $0 != bestIndex }
+        let burstWeather: WeatherConditionsProviding? = weatherLive ? weatherProvider.map { CachingWeatherProvider($0) } : nil
+        var elevation = elevationProvider
+        let deadline = Date().addingTimeInterval(Self.lookupBudgetSeconds)
+
+        var bursts: [Burst] = []
         var sessionBursts: [SessionBurst] = []
-        var estimateBySightingIndex: [Int: BurstEstimate] = [:]
-        for (index, detected) in sightings.enumerated() {
+        for index in order {
+            let detected = sightings[index]
+            let hasTime = Date() < deadline
             let estimate = await solver.solve(
                 detected.sighting, observerWeather: observerWeather,
-                weatherProvider: weatherLive ? weatherProvider : nil,
-                elevationProvider: elevationProvider
+                weatherProvider: hasTime ? burstWeather : nil,
+                elevationProvider: hasTime ? elevation : nil
             )
-            estimateBySightingIndex[index] = estimate
+            // No elevation here means no network or no coverage; asking again for every other
+            // burst would only add a timeout each.
+            if estimate.groundElevation == nil { elevation = nil }
+
+            let uncertainty = UncertaintyEstimator().evaluate(
+                observer: detected.sighting.observer,
+                enuRay: solver.enuRay(for: detected.sighting),
+                deltaT: detected.sighting.deltaT,
+                weather: observerWeather,
+                inputs: .fromMeasurement(
+                    horizontalAccuracy: conditions.horizontalAccuracy,
+                    verticalAccuracy: conditions.verticalAccuracy,
+                    headingAccuracyDegrees: conditions.headingAccuracyDegrees,
+                    frameRate: conditions.frameRate,
+                    pairingConfidence: detected.pairingConfidence
+                )
+            )
+            bursts.append(Burst(id: index + 1, estimate: estimate, uncertainty: uncertainty))
             sessionBursts.append(SessionBurst(
                 id: "\(index)",
                 subpoint: estimate.subpoint,
@@ -88,40 +129,18 @@ struct SessionAnalyzer {
                 burstAltitude: estimate.burst.altitude
             ))
         }
-        let summary = SessionAggregator().summarize(sessionBursts)
-
-        // The result screen shows the single most confident burst, with full uncertainty.
-        let bestIndex = sightings.indices.max(by: {
-            sightings[$0].pairingConfidence < sightings[$1].pairingConfidence
-        }) ?? sightings.startIndex
-        let best = sightings[bestIndex]
-        // Reuse the estimate already computed for this sighting above (always present).
-        guard let estimate = estimateBySightingIndex[bestIndex] else { return nil }
-        let ray = solver.enuRay(for: best.sighting)
-        let inputs = UncertaintyEstimator.Inputs.fromMeasurement(
-            horizontalAccuracy: conditions.horizontalAccuracy,
-            verticalAccuracy: conditions.verticalAccuracy,
-            headingAccuracyDegrees: conditions.headingAccuracyDegrees,
-            frameRate: conditions.frameRate,
-            pairingConfidence: best.pairingConfidence
-        )
-        let uncertainty = UncertaintyEstimator().evaluate(
-            observer: best.sighting.observer,
-            enuRay: ray,
-            deltaT: best.sighting.deltaT,
-            weather: observerWeather,
-            inputs: inputs
-        )
         return Result(
-            estimate: estimate,
-            uncertainty: uncertainty,
-            observer: best.sighting.observer,
-            summary: summary,
-            sightingCount: sightings.count,
+            bursts: bursts.sorted { $0.id < $1.id },
+            bestBurstID: bestIndex + 1,
+            observer: sightings[bestIndex].sighting.observer,
+            summary: SessionAggregator().summarize(sessionBursts),
             weatherLive: weatherLive,
             temperatureCelsius: observerWeather.temperatureCelsius
         )
     }
+
+    /// How long per-burst network lookups may take in total before the rest go without them.
+    static let lookupBudgetSeconds = 8.0
 
     /// Runs `operation`, giving up (returning nil) after `seconds` or on error.
     static func withTimeout<T: Sendable>(
@@ -144,5 +163,22 @@ struct SessionAnalyzer {
     /// weak pairing each pulls the burst's influence down without a per-burst Monte Carlo run.
     private func burstConfidence(_ detected: DetectedSighting) -> Double {
         detected.pairingConfidence * detected.flashConfidence * detected.audioConfidence
+    }
+}
+
+/// Remembers conditions per ~5 km cell, finer than weather data varies: the bursts of a session
+/// are close together, so they need one request instead of several each.
+actor CachingWeatherProvider: WeatherConditionsProviding {
+    private let base: WeatherConditionsProviding
+    private var cache: [String: WeatherConditions] = [:]
+
+    init(_ base: WeatherConditionsProviding) { self.base = base }
+
+    func conditions(at coordinate: GeodeticCoordinate) async throws -> WeatherConditions {
+        let key = "\(Int((coordinate.latitude * 20).rounded())),\(Int((coordinate.longitude * 20).rounded()))"
+        if let hit = cache[key] { return hit }
+        let value = try await base.conditions(at: coordinate)
+        cache[key] = value
+        return value
     }
 }

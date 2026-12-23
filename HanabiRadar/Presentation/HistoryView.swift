@@ -23,6 +23,12 @@ struct HistoryView: View {
                 )
             } else {
                 List {
+                    if sessions.count > 1 {
+                        Section {
+                            HistoryTotals(sessions: sessions, metric: metric)
+                        }
+                        .listRowBackground(Theme.cardFill)
+                    }
                     Section {
                         ForEach(sessions, id: \.id) { session in
                             NavigationLink {
@@ -68,6 +74,40 @@ struct HistoryView: View {
     }
 }
 
+/// What the saved sessions add up to.
+private struct HistoryTotals: View {
+    let sessions: [MeasurementSessionRecord]
+    let metric: Bool
+
+    var body: some View {
+        let distances = sessions.compactMap(\.representativeDistanceMeters)
+        HStack(alignment: .top) {
+            total("花火の合計", String(localized: "\(sessions.map(\.usedBurstCount).reduce(0, +)) 発"))
+            total("最も近い", length(distances.min()))
+            total("最も遠い", length(distances.max()))
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func total(_ label: LocalizedStringKey, _ value: String) -> some View {
+        VStack(spacing: 4) {
+            Text(verbatim: value)
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(Theme.ember)
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func length(_ meters: Double?) -> String {
+        meters.map { Formatting.distance(meters: $0, metric: metric) } ?? "—"
+    }
+}
+
 /// One session in a list: when, how far, how many.
 struct SessionRow: View {
     let session: MeasurementSessionRecord
@@ -75,9 +115,8 @@ struct SessionRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "sparkles")
-                .font(.title3)
-                .foregroundStyle(Theme.ember)
+            thumbnail
+                .frame(width: 48, height: 48)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(session.startedAt, format: .dateTime.year().month().day().hour().minute())
@@ -95,6 +134,19 @@ struct SessionRow: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+    }
+
+    /// A small radar, or a plain symbol for sessions saved before bursts were kept.
+    @ViewBuilder
+    private var thumbnail: some View {
+        let bursts = session.bursts
+        if bursts.isEmpty {
+            Image(systemName: "sparkles")
+                .font(.title3)
+                .foregroundStyle(Theme.ember)
+        } else {
+            RadarPlot(bursts: bursts, metric: metric, showsLabels: false)
+        }
     }
 }
 

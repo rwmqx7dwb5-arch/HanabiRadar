@@ -1,54 +1,78 @@
 import SwiftUI
 import SwiftData
 
-/// The home screen: one obvious action (measure), the latest results, and a short explanation
-/// for people who have not measured anything yet.
+/// The home screen: one obvious action (measure), the latest result, and an explanation for
+/// people who have not measured anything yet.
 struct HomeView: View {
+    private let onShowHistory: () -> Void
+
     @Query(sort: \MeasurementSessionRecord.startedAt, order: .reverse)
     private var sessions: [MeasurementSessionRecord]
     @AppStorage("unit.distanceMetric") private var metric = true
     @State private var showingGuide = false
+    @State private var measuring = false
+    @State private var sawResult = false
+
+    /// Explicit: the `@Query` macro's private storage can make the memberwise init private.
+    init(onShowHistory: @escaping () -> Void = {}) {
+        self.onShowHistory = onShowHistory
+    }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
+            VStack(spacing: 28) {
                 hero
-                recentSessions
+                if let latest = sessions.first {
+                    latestSession(latest)
+                } else {
+                    sampleCard
+                }
                 guideCard
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 32)
         }
         .background(NightBackground())
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink {
-                    SettingsScreen()
-                } label: {
-                    Label("設定", systemImage: "gearshape")
-                }
-                .accessibilityIdentifier("go-settings")
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showingGuide) {
             GuideView { showingGuide = false }
         }
+        .fullScreenCover(isPresented: $measuring, onDismiss: showSessionEndAd) {
+            MeasurementView { hadResult in
+                sawResult = hadResult
+                measuring = false
+            }
+            .preferredColorScheme(.dark)
+            .tint(Theme.ember)
+        }
+    }
+
+    /// Only once the measurement screen is gone, and only if it produced something.
+    private func showSessionEndAd() {
+        guard sawResult else { return }
+        sawResult = false
+        Task { await AdsController.shared.show(.sessionEnd) }
     }
 
     private var hero: some View {
-        VStack(spacing: 14) {
-            FireworkCanvas()
-                .frame(height: 230)
-            Text("Hanabi Radar")
+        VStack(spacing: 12) {
+            ZStack(alignment: .bottom) {
+                FireworkCanvas()
+                    .frame(height: 230)
+                    .padding(.bottom, 46)
+                GroundRings()
+                    .frame(height: 92)
+            }
+            Text(verbatim: "Hanabi Radar")
                 .font(.system(.largeTitle, design: .rounded).bold())
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("root-title")
-            Text("光と音から、花火までの距離と位置を推定します。")
+            Text("光と音のずれから、花火までの距離がその場でわかります。")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            NavigationLink {
-                MeasurementView()
+            Button {
+                measuring = true
             } label: {
                 Label("測定をはじめる", systemImage: "camera.viewfinder")
             }
@@ -58,74 +82,85 @@ struct HomeView: View {
         }
     }
 
-    private var recentSessions: some View {
+    private func latestSession(_ session: MeasurementSessionRecord) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("最近の測定")
                     .font(.title3.bold())
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                NavigationLink("すべて見る") {
-                    HistoryScreen()
+                if sessions.count > 1 {
+                    Button("すべて見る", action: onShowHistory)
+                        .font(.subheadline)
+                        .accessibilityIdentifier("go-history")
                 }
-                .font(.subheadline)
-                .accessibilityIdentifier("go-history")
             }
+            NavigationLink {
+                SessionDetailView(session: session, metric: metric)
+            } label: {
+                SessionRow(session: session, metric: metric)
+                    .cardStyle()
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("latest-session")
+        }
+    }
 
-            if sessions.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("履歴はまだありません")
+    private var sampleCard: some View {
+        NavigationLink {
+            DemoResultScreen()
+        } label: {
+            HStack(spacing: 16) {
+                RadarPlot(
+                    bursts: DemoEstimate.session.bursts.map(\.summary), metric: metric, showsLabels: false
+                )
+                .frame(width: 64)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("サンプル結果を見る")
                         .font(.headline)
                     Text("測定するとどんな結果が出るか、サンプルで確認できます。")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    NavigationLink {
-                        DemoResultScreen()
-                    } label: {
-                        Label("サンプル結果を見る", systemImage: "chart.bar.doc.horizontal")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .accessibilityIdentifier("go-result")
+                        .multilineTextAlignment(.leading)
                 }
-                .cardStyle()
-            } else {
-                ForEach(sessions.prefix(3), id: \.id) { session in
-                    NavigationLink {
-                        SessionDetailView(session: session, metric: metric)
-                    } label: {
-                        SessionRow(session: session, metric: metric)
-                            .cardStyle()
-                    }
-                    .buttonStyle(.plain)
-                }
+                Spacer(minLength: 0)
+                chevron
             }
+            .cardStyle()
         }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("go-result")
     }
 
     private var guideCard: some View {
         Button {
             showingGuide = true
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 Image(systemName: "questionmark.circle")
                     .font(.title2)
                     .foregroundStyle(Theme.ember)
+                    .frame(width: 64)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("使い方").font(.headline)
                     Text("測定のしくみとコツ")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.footnote.bold())
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+                chevron
             }
             .cardStyle()
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("go-guide")
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.bold())
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
     }
 }

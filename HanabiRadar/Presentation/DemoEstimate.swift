@@ -1,31 +1,58 @@
 import Foundation
 import HanabiCore
 
-/// A fixed sample estimate for the "see a sample result" screen. Not a real measurement.
+/// Fixed sample estimates for the "see a sample result" screen. Not a real measurement; they
+/// exercise the real core (`BurstSolver` + `UncertaintyEstimator`).
 enum DemoEstimate {
-    /// A deterministic estimate plus its Monte Carlo uncertainty, so the
-    /// result screen can render honest error bars and confidence. Not a real measurement;
-    /// it exercises the real core (`BurstSolver` + `UncertaintyEstimator`).
+    static let observer = GeodeticCoordinate(latitude: 35.681, longitude: 139.767, altitude: 30)
+
+    /// One deterministic estimate plus its Monte Carlo uncertainty.
     static func sample() -> (observer: GeodeticCoordinate, estimate: BurstEstimate, uncertainty: UncertaintyResult) {
-        let observer = GeodeticCoordinate(latitude: 35.681, longitude: 139.767, altitude: 30)
-        let azimuth = 45.0 * .pi / 180
-        let elevation = 40.0 * .pi / 180
+        let burst = burst(id: 1, azimuth: 45, elevation: 40, delay: 4.0, pairing: 0.85)
+        return (observer, burst.estimate, burst.uncertainty)
+    }
+
+    /// A whole sample session: a few bursts from about the same place. Static, so the Monte
+    /// Carlo runs happen once.
+    static let session: SessionAnalyzer.Result = {
+        let bursts = [
+            burst(id: 1, azimuth: 43, elevation: 21, delay: 4.12, pairing: 0.80),
+            burst(id: 2, azimuth: 45, elevation: 25, delay: 4.21, pairing: 0.90),
+            burst(id: 3, azimuth: 47, elevation: 18, delay: 4.05, pairing: 0.72),
+            burst(id: 4, azimuth: 44, elevation: 27, delay: 4.30, pairing: 0.55),
+        ]
+        let summary = SessionAggregator().summarize(bursts.map { burst in
+            SessionBurst(
+                id: "\(burst.id)", subpoint: burst.estimate.subpoint, confidence: burst.uncertainty.confidence,
+                lineOfSightDistance: burst.estimate.lineOfSightDistance, burstAltitude: burst.estimate.burst.altitude
+            )
+        })
+        return SessionAnalyzer.Result(
+            bursts: bursts, bestBurstID: 2, observer: observer, summary: summary, temperatureCelsius: 26
+        )
+    }()
+
+    private static func burst(
+        id: Int, azimuth: Double, elevation: Double, delay: Double, pairing: Double
+    ) -> SessionAnalyzer.Burst {
+        let azimuthRadians = azimuth * .pi / 180
+        let elevationRadians = elevation * .pi / 180
         let ray = Vector3(
-            cos(elevation) * sin(azimuth),
-            cos(elevation) * cos(azimuth),
-            sin(elevation)
+            cos(elevationRadians) * sin(azimuthRadians),
+            cos(elevationRadians) * cos(azimuthRadians),
+            sin(elevationRadians)
         )
         let estimate = BurstSolver().estimate(
-            observer: observer, enuRay: ray, deltaT: 4.0, effectiveSoundSpeed: 343.0, iterations: 1
+            observer: observer, enuRay: ray, deltaT: delay, effectiveSoundSpeed: 347.0, iterations: 1
         )
         let uncertainty = UncertaintyEstimator().evaluate(
-            observer: observer, enuRay: ray, deltaT: 4.0,
-            weather: WeatherConditions(temperatureCelsius: 22),
+            observer: observer, enuRay: ray, deltaT: delay,
+            weather: WeatherConditions(temperatureCelsius: 26),
             inputs: .fromMeasurement(
                 horizontalAccuracy: 10, verticalAccuracy: 15, headingAccuracyDegrees: 6,
-                frameRate: 60, pairingConfidence: 0.85, sampleCount: 400
+                frameRate: 60, pairingConfidence: pairing, sampleCount: 400
             )
         )
-        return (observer, estimate, uncertainty)
+        return SessionAnalyzer.Burst(id: id, estimate: estimate, uncertainty: uncertainty)
     }
 }

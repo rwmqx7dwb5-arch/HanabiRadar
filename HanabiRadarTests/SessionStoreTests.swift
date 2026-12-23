@@ -80,8 +80,10 @@ final class SessionStoreTests: XCTestCase {
             summary: summary,
             observer: GeodeticCoordinate(latitude: 35.5, longitude: 139.5),
             startedAt: start, endedAt: start.addingTimeInterval(300),
-            deviceModel: "iPhone", appVersion: "0.1"
+            deviceModel: "iPhone", appVersion: "0.1", bursts: DemoEstimate.session.bursts.map(\.summary)
         )
+        XCTAssertEqual(rec.bursts, DemoEstimate.session.bursts.map(\.summary), "bursts survive encoding")
+        XCTAssertTrue(record(day: 1).bursts.isEmpty, "older records have no bursts")
         XCTAssertEqual(rec.burstCount, 6)
         XCTAssertEqual(rec.usedBurstCount, 5)
         XCTAssertEqual(rec.representativeDistanceMeters, 1800)

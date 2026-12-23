@@ -34,6 +34,36 @@ enum Formatting {
         }
     }
 
+    /// A live figure before the analysis has worked out its error: rounded to what the timing
+    /// alone supports, e.g. "860 m" or "1.4 km".
+    static func roughDistance(meters: Double, metric: Bool) -> String {
+        if metric {
+            return meters >= 995
+                ? String(format: "%.1f km", meters / 1000)
+                : String(format: "%.0f m", (meters / 10).rounded() * 10)
+        }
+        let feet = meters / 0.3048
+        return feet >= 2640
+            ? String(format: "%.1f mi", feet / 5280)
+            : String(format: "%.0f ft", (feet / 50).rounded() * 50)
+    }
+
+    /// A scale label without needless zeros, e.g. "500 m", "1 km", "1.5 km", "0.25 mi".
+    static func shortDistance(meters: Double, metric: Bool) -> String {
+        if metric {
+            return meters >= 1000 ? "\(trimmed(meters / 1000)) km" : "\(trimmed(meters)) m"
+        }
+        let miles = meters / 1609.344
+        return miles >= 0.24 ? "\(trimmed(miles)) mi" : "\(trimmed((meters / 0.3048).rounded())) ft"
+    }
+
+    private static func trimmed(_ value: Double) -> String {
+        var text = String(format: "%.2f", value)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text
+    }
+
     /// A distance with its 95% interval, e.g. "1.84 km（1.77 km–1.91 km）".
     static func distanceLine(
         median: Double, low95: Double, high95: Double, metric: Bool, language: Language = .current
@@ -130,20 +160,40 @@ enum Formatting {
 
     /// Azimuth with a compass direction, e.g. "北東 45°".
     static func azimuth(_ degrees: Double, language: Language = .current) -> String {
-        let names = language == .ja
+        "\(compassName(degrees, language: language)) \(Int(normalizedDegrees(degrees).rounded()) % 360)°"
+    }
+
+    /// The nearest of the eight compass directions, e.g. "北東".
+    static func compassName(_ degrees: Double, language: Language = .current) -> String {
+        compassNames(language)[Int((normalizedDegrees(degrees) / 45).rounded()) % 8]
+    }
+
+    /// North, east, south, west.
+    static func cardinalNames(language: Language = .current) -> [String] {
+        let names = compassNames(language)
+        return [names[0], names[2], names[4], names[6]]
+    }
+
+    private static func compassNames(_ language: Language) -> [String] {
+        language == .ja
             ? ["北", "北東", "東", "南東", "南", "南西", "西", "北西"]
             : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+    }
+
+    private static func normalizedDegrees(_ degrees: Double) -> Double {
         let wrapped = degrees.truncatingRemainder(dividingBy: 360)
-        let normalized = wrapped < 0 ? wrapped + 360 : wrapped
-        let name = names[Int((normalized / 45).rounded()) % 8]
-        return "\(name) \(Int(normalized.rounded()) % 360)°"
+        return wrapped < 0 ? wrapped + 360 : wrapped
+    }
+
+    /// Seconds with one decimal, e.g. "3.2 秒".
+    static func seconds(_ value: Double, language: Language = .current) -> String {
+        String(format: "%.1f", max(value, 0)) + (language == .ja ? " 秒" : " s")
     }
 
     /// The flash-to-bang delay implied by the estimate, e.g. "4.0 秒".
     static func soundDelay(estimate: BurstEstimate, language: Language = .current) -> String {
         guard estimate.effectiveSoundSpeed > 0 else { return "—" }
-        let seconds = String(format: "%.1f", estimate.lineOfSightDistance / estimate.effectiveSoundSpeed)
-        return language == .ja ? "\(seconds) 秒" : "\(seconds) s"
+        return seconds(estimate.lineOfSightDistance / estimate.effectiveSoundSpeed, language: language)
     }
 
     /// Plain text for the share sheet. Leaves out coordinates on purpose, so sharing a result

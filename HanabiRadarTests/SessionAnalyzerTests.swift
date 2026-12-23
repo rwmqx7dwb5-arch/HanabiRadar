@@ -70,6 +70,46 @@ final class SessionAnalyzerTests: XCTestCase {
         XCTAssertEqual(result.observer.longitude, 139.767, accuracy: 1e-6)
     }
 
+    /// Counts lookups, so a dead network is not asked once per burst.
+    private actor NoGroundData: ElevationProviding {
+        private(set) var requests = 0
+        func elevation(at coordinate: GeodeticCoordinate) async throws -> ElevationSample? {
+            requests += 1
+            throw URLError(.notConnectedToInternet)
+        }
+    }
+
+    func testEveryBurstIsReportedAndAFailedLookupIsNotRepeated() async {
+        let scene = makeScenario()
+        let flashes = (0..<4).map { index in
+            var flash = scene.flashes[0]
+            flash.onsetTime.seconds += Double(index) * 10
+            flash.peakTime.seconds += Double(index) * 10
+            return flash
+        }
+        let transients = (0..<4).map { index in
+            var transient = scene.transients[0]
+            transient.onsetTime.seconds += Double(index) * 10
+            transient.peakTime.seconds += Double(index) * 10
+            if index == 2 { transient.transientConfidence = 0.95 }
+            return transient
+        }
+        let ground = NoGroundData()
+        let result = await SessionAnalyzer().analyze(
+            flashes: flashes, transients: transients, timeline: scene.timeline,
+            intrinsics: scene.intrinsics, conditions: conditions, elevationProvider: ground
+        )
+        guard let result else { return XCTFail("expected a result") }
+        XCTAssertEqual(result.bursts.map(\.id), [1, 2, 3, 4])
+        XCTAssertEqual(result.bestBurstID, 3)
+        XCTAssertEqual(result.summary.burstCount, 4)
+        for burst in result.bursts {
+            XCTAssertEqual(burst.estimate.lineOfSightDistance, scene.trueDistance, accuracy: 2)
+        }
+        let requests = await ground.requests
+        XCTAssertEqual(requests, 1)
+    }
+
     func testAnalyzeReturnsNilWithoutPairableCandidates() async {
         let scene = makeScenario()
         // Flash only, no audio transient → nothing to pair.

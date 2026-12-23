@@ -24,6 +24,9 @@ final class MeasurementSessionRecord {
     var launchClusterCount: Int
     /// 95% radius of the most-populous launch-area cluster, if any.
     var largestClusterRadiusMeters: Double?
+    /// The session's bursts as JSON. Optional so records saved before it existed still load
+    /// (SwiftData adds the column by itself).
+    var burstsData: Data?
 
     // swiftlint:disable:next function_parameter_count
     init(
@@ -40,7 +43,8 @@ final class MeasurementSessionRecord {
         representativeDistanceMeters: Double?,
         representativeAltitudeMeters: Double?,
         launchClusterCount: Int,
-        largestClusterRadiusMeters: Double?
+        largestClusterRadiusMeters: Double?,
+        burstsData: Data? = nil
     ) {
         self.id = id
         self.startedAt = startedAt
@@ -56,10 +60,17 @@ final class MeasurementSessionRecord {
         self.representativeAltitudeMeters = representativeAltitudeMeters
         self.launchClusterCount = launchClusterCount
         self.largestClusterRadiusMeters = largestClusterRadiusMeters
+        self.burstsData = burstsData
     }
 }
 
 extension MeasurementSessionRecord {
+
+    /// The individual bursts; empty for records saved by versions that didn't keep them.
+    var bursts: [BurstSummary] {
+        guard let burstsData else { return [] }
+        return (try? JSONDecoder().decode([BurstSummary].self, from: burstsData)) ?? []
+    }
 
     /// Builds a persistable summary from an aggregated session and its metadata. Keeps
     /// persistence decoupled from the pure core (`SessionSummary` stays framework-free).
@@ -69,7 +80,8 @@ extension MeasurementSessionRecord {
         startedAt: Date,
         endedAt: Date,
         deviceModel: String,
-        appVersion: String
+        appVersion: String,
+        bursts: [BurstSummary] = []
     ) -> MeasurementSessionRecord {
         MeasurementSessionRecord(
             startedAt: startedAt,
@@ -84,7 +96,8 @@ extension MeasurementSessionRecord {
             representativeDistanceMeters: summary.representativeDistance,
             representativeAltitudeMeters: summary.representativeAltitude,
             launchClusterCount: summary.clusters.count,
-            largestClusterRadiusMeters: summary.clusters.first?.confidenceRadiusMeters
+            largestClusterRadiusMeters: summary.clusters.first?.confidenceRadiusMeters,
+            burstsData: bursts.isEmpty ? nil : try? JSONEncoder().encode(bursts)
         )
     }
 }

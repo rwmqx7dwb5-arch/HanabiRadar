@@ -1,6 +1,17 @@
 import XCTest
 
 extension XCUIApplication {
+    /// The bottom tabs, by position so tests don't depend on the display language.
+    enum AppTab: Int {
+        case home, history, settings
+    }
+
+    func openTab(_ tab: AppTab) {
+        let button = tabBars.buttons.element(boundBy: tab.rawValue)
+        _ = button.waitForExistence(timeout: 10)
+        button.tap()
+    }
+
     /// Type-agnostic lookup by accessibility identifier (robust to how SwiftUI exposes the
     /// element's type).
     func byID(_ identifier: String) -> XCUIElement {

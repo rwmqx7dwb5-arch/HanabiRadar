@@ -33,6 +33,8 @@ struct CameraPreviewView: UIViewRepresentable {
         if uiView.previewLayer.session !== session {
             uiView.previewLayer.session = session
         }
+        // The connection appears only once the session is configured, after the first layout.
+        uiView.setNeedsLayout()
     }
 
     /// A `UIView` whose backing layer is an `AVCaptureVideoPreviewLayer`, so the preview
@@ -46,6 +48,24 @@ struct CameraPreviewView: UIViewRepresentable {
                 preconditionFailure("layerClass must back the view with an AVCaptureVideoPreviewLayer")
             }
             return preview
+        }
+
+        /// Keeps the picture upright in every interface orientation. Only the preview turns: the
+        /// analysis reads the sensor's own unrotated frames.
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard let connection = previewLayer.connection,
+                  let orientation = window?.windowScene?.interfaceOrientation else { return }
+            let angle: CGFloat
+            switch orientation {
+            case .landscapeRight: angle = 0        // the sensor's native orientation
+            case .landscapeLeft: angle = 180
+            case .portraitUpsideDown: angle = 270
+            default: angle = 90
+            }
+            if connection.videoRotationAngle != angle, connection.isVideoRotationAngleSupported(angle) {
+                connection.videoRotationAngle = angle
+            }
         }
     }
 }

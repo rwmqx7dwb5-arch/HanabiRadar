@@ -19,15 +19,14 @@ final class MeasurementViewModel: ObservableObject {
     /// Short-time energy of the most recent audio window, extracted live — a visible signal
     /// that real audio features are flowing (the bang detector reads the same).
     @Published private(set) var latestAudioEnergy = 0.0
+    /// Matched flash/bang pairs so far, and the flash still waiting for its bang.
+    @Published private(set) var live = LiveMeasurements()
+    /// Wall-clock time of the pending flash, for the on-screen count-up.
+    @Published private(set) var pendingFlashDate: Date?
     @Published private(set) var attitudeCount = 0
     @Published private(set) var locationCount = 0
-    /// Where the camera points right now, e.g. "北東 45°" and "30°"; nil without an attitude.
-    @Published private(set) var aim: Aim?
-
-    struct Aim: Equatable {
-        var azimuth: String
-        var elevation: String
-    }
+    /// Where the camera points right now. Not published here: it changes constantly.
+    let aimModel = AimModel()
     /// The best measurement mode the current permissions allow (§21); drives the banner.
     @Published private(set) var capability: MeasurementCapability = .full
     /// The live capture session for on-screen preview, or `nil` on the Simulator / mock
@@ -48,8 +47,19 @@ final class MeasurementViewModel: ObservableObject {
     @Published private(set) var recording: RecordingFile?
     /// True while the Monte Carlo analysis runs.
     @Published private(set) var analyzing = false
-    /// Drives a "couldn't detect a burst" alert; settable so the alert can dismiss it.
-    @Published var analysisError = false
+    /// Why the analysis gave no result; settable so the alert can clear it.
+    @Published var analysisIssue: AnalysisIssue?
+
+    enum AnalysisIssue {
+        /// No usable flash/bang pair.
+        case noBurst
+        /// There is no fix for where the user stands.
+        case noLocation
+        /// The phone's orientation is unknown.
+        case noAttitude
+    }
+    /// True once any result has been shown (a session worth an ad break has ended).
+    private(set) var hasShownResult = false
     /// True once the current result has been saved to history (disables the save button).
     @Published private(set) var saved = false
     /// Drives a "couldn't save" alert; settable so the alert can dismiss it.
@@ -72,6 +82,7 @@ final class MeasurementViewModel: ObservableObject {
     /// video frame and audio window would re-render the whole screen dozens of times a second.
     private var telemetry = Telemetry()
     private var lastTelemetryAt: Double?
+    private var lastAimAt: Double?
 
     private struct Telemetry {
         var videoFrames = 0
@@ -96,15 +107,13 @@ final class MeasurementViewModel: ObservableObject {
     var phase: MeasurementPhase {
         .resolve(
             stage: stage, capability: capability,
-            flashCount: flashCount, bangCount: pairableBangCount, analyzing: analyzing
+            measuredCount: live.measured.count, awaitingSound: live.pendingFlashSeconds != nil,
+            analyzing: analyzing
         )
     }
 
-    /// Bangs heard after the first flash; an earlier noise can't belong to any flash.
-    private var pairableBangCount: Int {
-        guard let firstFlash = flashes.first else { return 0 }
-        return transients.filter { firstFlash.onsetTime < $0.onsetTime }.count
-    }
+    /// True when leaving now would lose measured bursts.
+    var hasUnsavedMeasurements: Bool { !live.measured.isEmpty && !saved }
 
     /// Reads current sensor authorization and updates `capability`. Called when the app returns
     /// to the foreground, so a change made in Settings is reflected. A changed permission needs
@@ -206,6 +215,7 @@ final class MeasurementViewModel: ObservableObject {
                 flashes.append(flash)
                 flashCount = flashes.count
                 flashEventID += 1
+                refreshLive()
             }
         case .audio(let features):
             telemetry.audioSamples += 1
@@ -214,9 +224,22 @@ final class MeasurementViewModel: ObservableObject {
                 transients.append(transient)
                 bangCount = transients.count
                 bangEventID += 1
+                refreshLive()
             }
         }
         publishTelemetryIfDue(at: sample.time.seconds)
+        refreshAimIfDue(at: sample.time.seconds)
+    }
+
+    /// Re-pairs what was detected and restarts the count-up when a different flash is pending.
+    private func refreshLive() {
+        guard let now = latestCaptureTime?.seconds else { return }
+        let updated = LiveMeasurements.resolve(flashes: flashes, transients: transients, nowSeconds: now)
+        if updated.pendingFlashSeconds != live.pendingFlashSeconds {
+            // The detector reports a flash a moment after its onset; count from the onset.
+            pendingFlashDate = updated.pendingFlashSeconds.map { Date().addingTimeInterval($0 - now) }
+        }
+        if updated != live { live = updated }
     }
 
     private func publishTelemetryIfDue(at seconds: Double) {
@@ -226,6 +249,9 @@ final class MeasurementViewModel: ObservableObject {
         audioSamples = telemetry.audioSamples
         latestPeakLuminance = telemetry.peakLuminance
         latestAudioEnergy = telemetry.audioEnergy
+        if let pending = live.pendingFlashSeconds, seconds - pending > LiveMeasurements.maxWaitSeconds {
+            refreshLive()      // that bang is not coming any more
+        }
         refreshMotionLocation()
     }
 
@@ -234,7 +260,15 @@ final class MeasurementViewModel: ObservableObject {
     /// "couldn't detect a burst" alert when nothing pairs.
     func analyze() async {
         guard let coordinator, let intrinsics = latestIntrinsics, intrinsics.fx > 0, intrinsics.fy > 0 else {
-            analysisError = true
+            analysisIssue = .noBurst
+            return
+        }
+        guard coordinator.timeline.location.count > 0 else {
+            analysisIssue = .noLocation
+            return
+        }
+        guard coordinator.timeline.attitude.count > 0 else {
+            analysisIssue = .noAttitude
             return
         }
         analyzing = true
@@ -270,13 +304,17 @@ final class MeasurementViewModel: ObservableObject {
                 fileName: "hanabi-radar-recording-\(Int(sessionStartedAt.timeIntervalSince1970)).json"
             )
             analysis = result
+            hasShownResult = true
         } else {
-            analysisError = true
+            analysisIssue = .noBurst
         }
     }
 
+    /// Closes the result and goes on measuring. What was measured stays, so nothing is lost by
+    /// looking at a result early; after saving, a new session begins instead of saving it twice.
     func dismissResult() {
         analysis = nil
+        if saved { restartDetection() }
     }
 
     /// Sets the observer location by hand (location-denied mode, §21) and feeds it into the
@@ -310,7 +348,8 @@ final class MeasurementViewModel: ObservableObject {
             startedAt: sessionStartedAt,
             endedAt: Date(),
             deviceModel: UIDevice.current.model,
-            appVersion: Self.appVersion
+            appVersion: Self.appVersion,
+            bursts: result.bursts.map(\.summary)
         )
         do {
             try store.save(record)
@@ -333,13 +372,22 @@ final class MeasurementViewModel: ObservableObject {
         latestIntrinsics = nil
         flashCount = 0
         bangCount = 0
+        live = LiveMeasurements()
+        pendingFlashDate = nil
         telemetry = Telemetry()
         lastTelemetryAt = nil
+        lastAimAt = nil
         saved = false
     }
 
     private func seedMockMotionLocation(_ coordinator: CaptureCoordinator) {
-        coordinator.ingest(attitude: Timed(time: CaptureTimestamp(seconds: 0), value: .identity))
+        // The back camera looks along the device's -z axis; tilt it up at the demo's fireworks.
+        let azimuth = DemoCaptureBackend.azimuthDegrees * .pi / 180
+        let elevation = DemoCaptureBackend.elevationDegrees * .pi / 180
+        let ray = Vector3(cos(elevation) * sin(azimuth), cos(elevation) * cos(azimuth), sin(elevation))
+        coordinator.ingest(attitude: Timed(
+            time: CaptureTimestamp(seconds: 0), value: Quaternion(from: Vector3(0, 0, -1), to: ray)
+        ))
         coordinator.ingest(location: Timed(
             time: CaptureTimestamp(seconds: 0),
             value: LocationSample(
@@ -355,13 +403,20 @@ final class MeasurementViewModel: ObservableObject {
         let locations = coordinator?.timeline.location.count ?? 0
         if attitudeCount != attitudes { attitudeCount = attitudes }
         if locationCount != locations { locationCount = locations }
-        let newAim = coordinator?.timeline.attitude.newest.map { sample in
+        refreshAim()
+    }
+
+    /// Fast enough for the compass to follow the hand smoothly, unlike the other readings.
+    private func refreshAimIfDue(at seconds: Double) {
+        if let last = lastAimAt, abs(seconds - last) < 1.0 / 15 { return }
+        lastAimAt = seconds
+        refreshAim()
+    }
+
+    private func refreshAim() {
+        aimModel.update(coordinator?.timeline.attitude.newest.map { sample in
             let angles = DeviceFrames.aim(deviceToENU: sample.value)
-            return Aim(
-                azimuth: Formatting.azimuth(angles.azimuthDegrees),
-                elevation: String(format: "%.0f°", angles.elevationDegrees)
-            )
-        }
-        if aim != newAim { aim = newAim }
+            return AimModel.Aim(azimuthDegrees: angles.azimuthDegrees, elevationDegrees: angles.elevationDegrees)
+        })
     }
 }

@@ -63,6 +63,37 @@ final class EchoPairingTests: XCTestCase {
         XCTAssertTrue(EventPairingEngine().pair(flashes: [source], audio: [tooSoon]).isEmpty)
     }
 
+    func testOneBangBelongsToOnlyOneFlash() {
+        let bursts = EventPairingEngine().pair(
+            flashes: [flash(0), flash(3)], audio: [transient(4, energy: 0.8), transient(7, energy: 0.8)]
+        )
+        XCTAssertEqual(bursts.map(\.best.deltaT), [4, 4])
+    }
+
+    /// Rapid fireworks: when a flash is followed by the previous firework's bang, the delay the
+    /// session agrees on must win over the nearest or loudest sound.
+    func testSharedDelayResolvesARapidSeries() {
+        let flashTimes = [0.0, 3.0, 5.0, 9.0, 10.5]
+        // The second bang is much clearer than the others and would attract the first flash.
+        let bangs = flashTimes.enumerated().map { index, time in
+            transient(time + 4.0 + Double(index % 2) * 0.1, energy: 0.8, confidence: index == 1 ? 0.95 : 0.6)
+        }
+        let bursts = EventPairingEngine().pair(flashes: flashTimes.map { flash($0) }, audio: bangs)
+        XCTAssertEqual(bursts.count, 5)
+        for burst in bursts { XCTAssertEqual(burst.best.deltaT, 4.0, accuracy: 0.11) }
+    }
+
+    func testStrayFlashIsKeptButDoubted() {
+        let flashTimes = [0.0, 10.0, 20.0]
+        var bangs = flashTimes.map { transient($0 + 4, energy: 0.8) }
+        bangs.append(transient(28, energy: 0.8))
+        let bursts = EventPairingEngine().pair(flashes: (flashTimes + [21.5]).map { flash($0) }, audio: bangs)
+        XCTAssertEqual(bursts.count, 4)
+        XCTAssertEqual(bursts[2].best.deltaT, 4, accuracy: 1e-9)
+        XCTAssertEqual(bursts[3].best.deltaT, 6.5, accuracy: 1e-9)
+        XCTAssertLessThan(bursts[3].best.pairingConfidence, bursts[2].best.pairingConfidence * 0.6)
+    }
+
     func testManualOverride() {
         let source = flash(5.0)
         let chosen = transient(11.1, energy: 0.3, confidence: 0.5, echo: 0.7)

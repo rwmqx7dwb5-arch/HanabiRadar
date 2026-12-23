@@ -49,8 +49,30 @@ jobs:
           xcodebuild test \
             -scheme HanabiRadar \
             -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath build/Tests.xcresult \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
+      - name: Export screenshots
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/attachments
+          python3 - <<'PY'
+          import json, pathlib, shutil
+          source, target = pathlib.Path("build/attachments"), pathlib.Path("build/screenshots")
+          target.mkdir(parents=True, exist_ok=True)
+          for test in json.loads((source / "manifest.json").read_text()):
+              for item in test["attachments"]:
+                  name = item["suggestedHumanReadableName"].split("_")[0]
+                  if item["exportedFileName"].endswith(".png"):
+                      shutil.copy(source / item["exportedFileName"], target / f"{name}.png")
+          PY
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: ignore
 
   release-archive:
     name: Release archive (device, no secrets)
