@@ -50,15 +50,16 @@
   <section data-lang="ja">
     <h2>基本方針</h2>
     <p>Hanabi Radar はカメラ・マイク・現在地・モーションという機微な情報を扱いますが、
-    <strong>推定計算はすべて端末内で完結</strong>します。生の映像・音声・正確な位置を、開発者の
-    サーバーや第三者へ送信しません。独自の解析サーバーやアカウントはありません。</p>
+    <strong>推定計算はすべて端末内で完結</strong>します。生の映像・音声は外部へ送信しません。
+    独自のサーバーやアカウントはありません。ただし、下記のとおり天気・標高の取得のために座標を送信し、
+    無料版では広告 SDK がデータを扱います。</p>
   </section>
   <section data-lang="en">
     <h2>Our approach</h2>
     <p>Hanabi Radar uses sensitive inputs — camera, microphone, location, and motion — but
-    <strong>all estimation runs on your device</strong>. Raw video, raw audio, and precise location
-    are never sent to the developer's servers or to third parties. There is no analytics server and
-    no account.</p>
+    <strong>all estimation runs on your device</strong>. Raw video and audio are never uploaded. We run no
+    server and there are no accounts. As described below, coordinates are sent to fetch weather and
+    ground elevation, and in the free version an ad SDK processes data.</p>
   </section>
 
   <section data-lang="ja">
@@ -81,15 +82,17 @@
   <section data-lang="ja">
     <h2>外部へ出るデータ</h2>
     <ul>
-      <li><strong>Apple WeatherKit</strong>: 音速補正のため、観測点・推定爆発地点の<em>座標</em>を Apple の気象サービスへ問い合わせます（現在条件の取得）。Apple のプライバシーポリシー下で処理され、第三者広告網とは無関係です。座標を URL クエリに載せる等の不用意な送信は行いません。取得失敗時は観測点条件のみで計算を続けます。</li>
-      <li><strong>広告（導入する場合）</strong>: 広告 SDK は同意（ATT/UMP）の下でのみ動作し、初期設定は非パーソナライズ広告を優先します。位置情報を広告事業者へ渡す経路は設けません。プレミアム購入後は広告 SDK を初期化しません。</li>
+      <li><strong>Apple WeatherKit</strong>: 音速補正のため、観測点の<em>座標</em>を Apple の気象サービスへ送ります。</li>
+      <li><strong>国土地理院 標高 API</strong>: 地上高の計算のため、推定爆発地点などの<em>座標</em>（日本国内のみ）を国土地理院へ送ります。名前やアカウント情報は送りません。</li>
+      <li><strong>広告（Google AdMob、無料版のみ）</strong>: Google の広告 SDK が端末の識別子、IP アドレス（おおよその地域の推定に使われます）、広告の表示・操作情報を扱います。パーソナライズ広告は同意と追跡の許可がある場合のみです。アプリが取得した現在地を広告 SDK に渡すことはありません。プレミアム購入後は広告 SDK を起動しません。</li>
     </ul>
   </section>
   <section data-lang="en">
     <h2>Data that leaves the device</h2>
     <ul>
-      <li><strong>Apple WeatherKit</strong>: for sound-speed correction, the <em>coordinates</em> of the observer and estimated burst are queried against Apple's weather service (current conditions). This is handled under Apple's privacy policy and is unrelated to any ad network. Coordinates are never placed in URL query strings or sent carelessly. If the request fails, calculation continues with observer conditions only.</li>
-      <li><strong>Ads (if enabled)</strong>: any ad SDK runs only under consent (ATT/UMP) and defaults to non-personalized ads. There is no path that hands your location to advertisers. After a Premium purchase, the ad SDK is not initialized.</li>
+      <li><strong>Apple WeatherKit</strong>: for sound-speed correction, the observer's <em>coordinates</em> are sent to Apple's weather service.</li>
+      <li><strong>GSI (Geospatial Information Authority of Japan) elevation API</strong>: to compute height above ground, <em>coordinates</em> such as the estimated burst point (inside Japan only) are sent to GSI. No name or account data is sent.</li>
+      <li><strong>Ads (Google AdMob, free version only)</strong>: Google's ad SDK processes device identifiers, IP address (used to estimate approximate location), and ad interaction data. Personalized ads require consent and tracking permission. The app never passes the location it measures to the ad SDK. After a Premium purchase the ad SDK is not started.</li>
     </ul>
   </section>
 
@@ -106,11 +109,11 @@
 
   <section data-lang="ja">
     <h2>子どもと年齢</h2>
-    <p>本アプリは追跡を行わず、広告目的で個人情報を収集しません。年齢レーティングは提出時の質問に正確に回答して確定します。</p>
+    <p>無料版の広告では、許可した場合にのみ追跡（パーソナライズ広告）を行います。年齢レーティングは提出時の質問に正確に回答して確定します。</p>
   </section>
   <section data-lang="en">
     <h2>Children &amp; age</h2>
-    <p>The app does not track users and does not collect personal information for advertising. The
+    <p>In the free version, tracking (personalized ads) happens only if you allow it. The
     age rating is finalized by answering Apple's questionnaire accurately at submission.</p>
   </section>
 
@@ -124,8 +127,8 @@
   </section>
 </main>
 <footer>
-  <span data-lang="ja" style="display:block">発効日: 2026-07-20 ・ Hanabi Radar</span>
-  <span data-lang="en" style="display:block">Effective date: 2026-07-20 · Hanabi Radar</span>
+  <span data-lang="ja" style="display:block">発効日: 2026-12-23 ・ Hanabi Radar</span>
+  <span data-lang="en" style="display:block">Effective date: 2026-12-23 · Hanabi Radar</span>
 </footer>
 <script>
   const body = document.body;
