@@ -18,6 +18,14 @@ struct BurstSummary: Codable, Equatable, Identifiable {
     var confidence: Double
     /// Raw value of `ConfidenceCategory`.
     var confidenceLevel: String
+    /// Seconds between flash and bang. Optional like the next one: sessions saved by earlier
+    /// versions don't have them.
+    var delaySeconds: Double?
+    /// Radius around the point below the burst that holds it with 95% probability.
+    var radius95Meters: Double?
+
+    /// The delay, or what it must have been for this distance.
+    var soundDelay: Double { delaySeconds ?? distanceMeters / LiveMeasurements.soundSpeed }
 
     var confidenceCategory: ConfidenceCategory { ConfidenceCategory(rawValue: confidenceLevel) ?? .low }
 }
@@ -35,7 +43,10 @@ extension BurstSummary {
             azimuthDegrees: estimate.azimuthDegrees,
             elevationDegrees: estimate.elevationDegrees,
             confidence: uncertainty.confidence,
-            confidenceLevel: uncertainty.confidenceCategory.rawValue
+            confidenceLevel: uncertainty.confidenceCategory.rawValue,
+            delaySeconds: estimate.effectiveSoundSpeed > 0
+                ? estimate.lineOfSightDistance / estimate.effectiveSoundSpeed : nil,
+            radius95Meters: uncertainty.horizontalEllipse.semiMajorMeters
         )
     }
 }
@@ -112,62 +123,6 @@ struct BurstStrip: View {
                 .strokeBorder(isSelected ? Theme.ember : Theme.cardStroke, lineWidth: isSelected ? 1.5 : 1)
         )
         .contentShape(RoundedRectangle(cornerRadius: 16))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Every burst of a session, one row each. With `onSelect` the rows act as a picker.
-struct BurstList: View {
-    let bursts: [BurstSummary]
-    let metric: Bool
-    var selectedID: Int?
-    var onSelect: ((Int) -> Void)?
-
-    var body: some View {
-        VStack(spacing: 6) {
-            ForEach(bursts) { burst in
-                if let onSelect {
-                    Button {
-                        onSelect(burst.id)
-                    } label: {
-                        row(burst)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(burst.id == selectedID ? .isSelected : [])
-                    .accessibilityIdentifier("burst-row-\(burst.id)")
-                } else {
-                    row(burst)
-                }
-            }
-        }
-    }
-
-    private func row(_ burst: BurstSummary) -> some View {
-        let isSelected = burst.id == selectedID
-        return HStack(spacing: 12) {
-            Text(verbatim: "\(burst.id)")
-                .font(.subheadline.bold().monospacedDigit())
-                .foregroundStyle(isSelected ? Theme.ink : .white)
-                .frame(minWidth: 30, minHeight: 30)
-                .background(isSelected ? Theme.ember : Color.white.opacity(0.12), in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: Formatting.distance(meters: burst.distanceMeters, metric: metric))
-                    .font(.headline.monospacedDigit())
-                Text("\(Formatting.azimuth(burst.azimuthDegrees))・高さ \(Formatting.distance(meters: burst.heightMeters, metric: metric))")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            Image(systemName: ConfidenceStyle.symbol(burst.confidenceCategory))
-                .foregroundStyle(ConfidenceStyle.color(burst.confidenceCategory))
-                .accessibilityLabel(Text("信頼度 \(Formatting.confidenceLabel(burst.confidenceCategory))"))
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            isSelected ? Theme.ember.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 14)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .combine)
     }
 }

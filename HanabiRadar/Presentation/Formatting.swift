@@ -190,12 +190,6 @@ enum Formatting {
         String(format: "%.1f", max(value, 0)) + (language == .ja ? " 秒" : " s")
     }
 
-    /// The flash-to-bang delay implied by the estimate, e.g. "4.0 秒".
-    static func soundDelay(estimate: BurstEstimate, language: Language = .current) -> String {
-        guard estimate.effectiveSoundSpeed > 0 else { return "—" }
-        return seconds(estimate.lineOfSightDistance / estimate.effectiveSoundSpeed, language: language)
-    }
-
     /// Minutes to walk a distance as the crow flies, at the 80 m per minute Japanese property
     /// listings use.
     static func walkingMinutes(meters: Double) -> Int {

@@ -99,12 +99,6 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(Formatting.azimuth(-90, language: .en), "W 270°")
     }
 
-    func testSoundDelayComesFromDistanceAndSpeed() {
-        // verticalEstimate uses a 1 s flash-to-bang delay.
-        XCTAssertEqual(Formatting.soundDelay(estimate: verticalEstimate(iterations: 1), language: .ja), "1.0 秒")
-        XCTAssertEqual(Formatting.soundDelay(estimate: verticalEstimate(iterations: 1), language: .en), "1.0 s")
-    }
-
     func testShareTextIsLabelledEstimateAndOmitsCoordinates() {
         let sample = DemoEstimate.sample()
         for language in [Formatting.Language.ja, .en] {

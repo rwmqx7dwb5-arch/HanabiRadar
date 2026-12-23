@@ -13,6 +13,9 @@ struct HistoryView: View {
     var purchaseService: PurchaseService = PurchaseServices.shared
     var onDelete: ((MeasurementSessionRecord) -> Void)?
 
+    @State private var renaming: MeasurementSessionRecord?
+    @State private var showsRename = false
+
     var body: some View {
         Group {
             if sessions.isEmpty {
@@ -29,23 +32,17 @@ struct HistoryView: View {
                         }
                         .listRowBackground(Theme.cardFill)
                     }
-                    Section {
-                        ForEach(sessions, id: \.id) { session in
-                            NavigationLink {
-                                SessionDetailView(session: session, metric: metric)
-                            } label: {
-                                SessionRow(session: session, metric: metric)
+                    let months = HistoryMonth.group(sessions)
+                    ForEach(months) { month in
+                        Section {
+                            ForEach(month.sessions, id: \.id) { row($0) }
+                                .listRowBackground(Theme.cardFill)
+                        } header: {
+                            Text(month.start, format: .dateTime.year().month())
+                        } footer: {
+                            if !isPremium, month.id == months.last?.id {
+                                Text("無料版では最新 \(SessionStore.freeRetentionLimit) 件まで保存されます。")
                             }
-                        }
-                        .onDelete { indexSet in
-                            // Resolve first: deleting changes what the indices refer to.
-                            let doomed = indexSet.map { sessions[$0] }
-                            for session in doomed { onDelete?(session) }
-                        }
-                        .listRowBackground(Theme.cardFill)
-                    } footer: {
-                        if !isPremium {
-                            Text("無料版では最新 \(SessionStore.freeRetentionLimit) 件まで保存されます。")
                         }
                     }
                 }
@@ -70,7 +67,54 @@ struct HistoryView: View {
                 }
             }
         }
+        .sessionNameAlert(isPresented: $showsRename, session: renaming)
         .accessibilityIdentifier("history-view")
+    }
+
+    private func row(_ session: MeasurementSessionRecord) -> some View {
+        NavigationLink {
+            SessionDetailView(session: session, metric: metric)
+        } label: {
+            SessionRow(session: session, metric: metric)
+        }
+        // No full swipe: a deleted measurement can't be brought back.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) { rowActions(session) }
+        .contextMenu { rowActions(session) }
+    }
+
+    @ViewBuilder
+    private func rowActions(_ session: MeasurementSessionRecord) -> some View {
+        if let onDelete {
+            Button(role: .destructive) {
+                onDelete(session)
+            } label: {
+                Label("削除", systemImage: "trash")
+            }
+            .tint(.red)
+        }
+        Button {
+            renaming = session
+            showsRename = true
+        } label: {
+            Label("名前をつける", systemImage: "pencil")
+        }
+        .tint(.gray)
+    }
+}
+
+/// The sessions of one calendar month. Pure, so the grouping is unit-tested.
+struct HistoryMonth: Identifiable {
+    let start: Date
+    let sessions: [MeasurementSessionRecord]
+    var id: Date { start }
+
+    /// Newest month first; the order within a month is kept.
+    static func group(_ sessions: [MeasurementSessionRecord], calendar: Calendar = .current) -> [HistoryMonth] {
+        Dictionary(grouping: sessions) {
+            calendar.dateInterval(of: .month, for: $0.startedAt)?.start ?? $0.startedAt
+        }
+        .map { HistoryMonth(start: $0.key, sessions: $0.value) }
+        .sorted { $0.start > $1.start }
     }
 }
 

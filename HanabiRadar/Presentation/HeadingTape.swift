@@ -1,7 +1,8 @@
 import SwiftUI
+import HanabiCore
 
-/// Where the camera points right now. Its own object, so a dozen updates a second redraw only
-/// the compass and not the whole measurement screen.
+/// Where the camera points right now. Its own object, so many updates a second redraw only
+/// the compass and the sky markers, not the whole measurement screen.
 @MainActor
 final class AimModel: ObservableObject {
     struct Aim: Equatable {
@@ -9,10 +10,26 @@ final class AimModel: ObservableObject {
         var elevationDegrees: Double
     }
 
-    @Published private(set) var aim: Aim?
+    /// What it takes to place a direction in the camera picture.
+    struct Pose: Equatable {
+        var deviceToENU: Quaternion
+        var intrinsics: CameraIntrinsics
+    }
 
-    func update(_ new: Aim?) {
+    @Published private(set) var aim: Aim?
+    @Published private(set) var pose: Pose?
+    /// Measured bursts, oldest first, and the flash whose bang is still on its way.
+    @Published private(set) var markers: [SkyMarker] = []
+    @Published private(set) var pendingDirection: Vector3?
+
+    func update(_ new: Aim?, pose newPose: Pose?) {
         if aim != new { aim = new }
+        if pose != newPose { pose = newPose }
+    }
+
+    func show(markers new: [SkyMarker], pending: Vector3?) {
+        if markers != new { markers = new }
+        if pendingDirection != pending { pendingDirection = pending }
     }
 }
 
@@ -80,7 +97,8 @@ struct HeadingTape: View {
             for mark in HeadingScale.marks(centerDegrees: aim.azimuthDegrees, every: 5) {
                 let x = width * (0.5 + mark.position)
                 let isNamed = mark.degrees.isMultiple(of: 45)
-                let fade = 1 - abs(mark.position) * 1.6      // fades out toward both ends
+                // Gone before the ends, where a name would be cut in half.
+                let fade = max(1 - abs(mark.position) * 2.4, 0)
                 var tick = Path()
                 tick.move(to: CGPoint(x: x, y: height))
                 tick.addLine(to: CGPoint(x: x, y: height - (isNamed ? 11 : 6)))

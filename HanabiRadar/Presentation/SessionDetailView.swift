@@ -1,29 +1,31 @@
 import SwiftUI
 import MapKit
+import HanabiCore
 
-/// One saved session: its representative figures, every burst, and where it was measured from.
+/// One saved session, told the way the result screen tells it: the chosen burst's figures, all
+/// bursts to choose from, the drawings, the map, and how the session went.
 struct SessionDetailView: View {
     let session: MeasurementSessionRecord
     let metric: Bool
 
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
     @State private var selectedID: Int?
     @State private var naming = false
-
-    private var observer: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: session.latitude, longitude: session.longitude)
-    }
+    @State private var confirmingDelete = false
 
     var body: some View {
         // Decoded once per redraw, not once per use.
         let bursts = session.bursts
+        let selected = bursts.first { $0.id == selectedID } ?? best(of: bursts)
         ScrollView {
             VStack(spacing: 16) {
-                summaryCard
-                if !bursts.isEmpty {
-                    burstsCard(bursts, selected: selectedID ?? best(of: bursts)?.id)
+                if let selected {
+                    burstCards(bursts, selected: selected)
+                } else {
+                    summaryCard
+                    observerCard
                 }
-                launchAreaCard
-                observerCard
                 recordCard
             }
             .padding()
@@ -33,19 +35,53 @@ struct SessionDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button {
-                    naming = true
-                } label: {
-                    Label("名前をつける", systemImage: "pencil")
+                if let selected {
+                    ShareResultButton(summary: selected, metric: metric)
                 }
-                .accessibilityIdentifier("rename-session")
-                if let shared = bursts.first(where: { $0.id == selectedID }) ?? best(of: bursts) {
-                    ShareResultButton(summary: shared, metric: metric)
-                }
+                menu
             }
         }
         .sessionNameAlert(isPresented: $naming, session: session)
+        .confirmationDialog("この測定を削除しますか？", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("削除", role: .destructive, action: delete)
+            Button("キャンセル", role: .cancel) {}
+        } message: {
+            Text("この操作は取り消せません。")
+        }
+        .sensoryFeedback(.selection, trigger: selectedID)
         .accessibilityIdentifier("session-detail")
+    }
+
+    private var menu: some View {
+        Menu {
+            Button {
+                naming = true
+            } label: {
+                Label("名前をつける", systemImage: "pencil")
+            }
+            .accessibilityIdentifier("rename-session")
+            Button(role: .destructive) {
+                confirmingDelete = true
+            } label: {
+                Label("削除", systemImage: "trash")
+            }
+            .accessibilityIdentifier("delete-session")
+        } label: {
+            Label("その他", systemImage: "ellipsis")
+        }
+        .accessibilityIdentifier("session-menu")
+    }
+
+    /// Leaves first: this screen must not draw a record that no longer exists.
+    private func delete() {
+        let context = context
+        let session = session
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))
+            context.delete(session)
+            try? context.save()
+        }
     }
 
     private var dateText: Text {
@@ -56,11 +92,26 @@ struct SessionDetailView: View {
         bursts.max { $0.confidence < $1.confidence }
     }
 
+    @ViewBuilder
+    private func burstCards(_ bursts: [BurstSummary], selected: BurstSummary) -> some View {
+        BurstFigures(summary: selected, metric: metric)
+        if bursts.count > 1 {
+            BurstStrip(bursts: bursts, metric: metric, selectedID: selected.id) { id in
+                withAnimation(.snappy) { selectedID = id }
+            }
+            .padding(.horizontal, -16)      // scrolls from edge to edge
+        }
+        BurstPlots(bursts: bursts, selectedID: selected.id, metric: metric, allowsHaptics: true)
+            .cardStyle()
+        BurstMapCard(model: BurstMapModel.build(
+            observer: GeodeticCoordinate(latitude: session.latitude, longitude: session.longitude), summary: selected
+        ))
+        .id(selected.id)
+    }
+
+    /// For sessions saved before the bursts were kept.
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if session.title != nil {
-                dateText.font(.subheadline.weight(.semibold))
-            }
             Text("花火までの距離（代表値）")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -69,35 +120,13 @@ struct SessionDetailView: View {
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
                 .foregroundStyle(Theme.ember)
-            ValueRow("高さ（海抜）", length(session.representativeAltitudeMeters))
-        }
-        .cardStyle()
-    }
-
-    private func burstsCard(_ bursts: [BurstSummary], selected: Int?) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            CardTitle("測定した花火")
-            BurstPlots(bursts: bursts, selectedID: selected, metric: metric)
-            BurstList(bursts: bursts, metric: metric, selectedID: selected) { id in
-                withAnimation(.snappy) { selectedID = id }
-            }
-        }
-        .cardStyle()
-    }
-
-    private var launchAreaCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            CardTitle("推定打ち上げ区域")
-            ValueRow("区域の数", String(localized: "\(session.launchClusterCount) か所"))
-            if session.launchClusterCount > 0 {
-                ValueRow("最大の区域の半径（95%）", length(session.largestClusterRadiusMeters))
-            }
         }
         .cardStyle()
     }
 
     private var observerCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let observer = CLLocationCoordinate2D(latitude: session.latitude, longitude: session.longitude)
+        return VStack(alignment: .leading, spacing: 12) {
             CardTitle("観測地点")
             Map(
                 initialPosition: .region(MKCoordinateRegion(
@@ -118,12 +147,22 @@ struct SessionDetailView: View {
     private var recordCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             CardTitle("測定の記録")
+            ValueRow("日付", session.startedAt.formatted(.dateTime.year().month().day()))
+            ValueRow("時刻", "\(time(session.startedAt)) – \(time(session.endedAt))")
             ValueRow("検出した花火", String(localized: "\(session.burstCount) 発"))
             ValueRow("推定に使った花火", String(localized: "\(session.usedBurstCount) 発"))
-            ValueRow("開始", session.startedAt.formatted(.dateTime.hour().minute()))
-            ValueRow("終了", session.endedAt.formatted(.dateTime.hour().minute()))
+            ValueRow("花火までの距離（代表値）", length(session.representativeDistanceMeters))
+            ValueRow("高さ（海抜）", length(session.representativeAltitudeMeters))
+            if session.launchClusterCount > 0 {
+                ValueRow("推定打ち上げ区域", String(localized: "\(session.launchClusterCount) か所"))
+                ValueRow("最大の区域の半径（95%）", length(session.largestClusterRadiusMeters))
+            }
         }
         .cardStyle()
+    }
+
+    private func time(_ date: Date) -> String {
+        date.formatted(.dateTime.hour().minute())
     }
 
     private func length(_ meters: Double?) -> String {

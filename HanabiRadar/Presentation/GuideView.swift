@@ -4,6 +4,8 @@ import SwiftUI
 /// prompt, and reachable later from the home and settings screens, then with tips as well.
 struct GuideView: View {
     var isOnboarding = false
+    /// Offered at the end of the first-launch guide: nothing explains a measurement like doing one.
+    var onPractice: (() -> Void)?
     let onFinish: () -> Void
 
     @State private var page = 0
@@ -63,8 +65,21 @@ struct GuideView: View {
             }
             .buttonStyle(PrimaryButtonStyle())
             .padding(.horizontal, 24)
-            .padding(.vertical, 16)
+            .padding(.top, 16)
+            .padding(.bottom, onPractice == nil ? 16 : 8)
             .accessibilityIdentifier("guide-next")
+
+            if let onPractice {
+                // Keeps its space on the other pages, so the main button never moves.
+                Button("まず練習してみる", action: onPractice)
+                    .buttonStyle(SecondaryButtonStyle())
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 16)
+                    .opacity(isLastPage ? 1 : 0)
+                    .disabled(!isLastPage)
+                    .accessibilityHidden(!isLastPage)
+                    .accessibilityIdentifier("guide-practice")
+            }
         }
         .background(NightBackground())
     }

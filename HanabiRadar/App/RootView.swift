@@ -10,12 +10,15 @@ struct RootView: View {
     @AppStorage("onboarding.completed") private var onboardingCompleted = false
     @State private var showingOnboarding = false
     @State private var tab = AppTab.home
+    /// Chosen in the guide, then started by the home screen once the guide is gone.
+    @State private var wantsPractice = false
+    @State private var startsPractice = false
 
     var body: some View {
         TabView(selection: $tab) {
             Tab("ホーム", systemImage: "sparkles", value: AppTab.home) {
                 NavigationStack {
-                    HomeView(onShowHistory: { tab = .history })
+                    HomeView(startsPractice: $startsPractice, onShowHistory: { tab = .history })
                 }
             }
             Tab("履歴", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
@@ -31,11 +34,15 @@ struct RootView: View {
         }
         .preferredColorScheme(.dark)
         .tint(Theme.ember)
-        .fullScreenCover(isPresented: $showingOnboarding, onDismiss: configureAds) {
-            GuideView(isOnboarding: true) {
+        .fullScreenCover(isPresented: $showingOnboarding, onDismiss: finishOnboarding) {
+            GuideView(isOnboarding: true, onPractice: {
+                wantsPractice = true
                 onboardingCompleted = true
                 showingOnboarding = false
-            }
+            }, onFinish: {
+                onboardingCompleted = true
+                showingOnboarding = false
+            })
             .preferredColorScheme(.dark)
         }
         .onAppear {
@@ -44,6 +51,16 @@ struct RootView: View {
             } else {
                 configureAds()
             }
+        }
+    }
+
+    /// Practice comes before the ad-consent form; the home screen asks for that afterwards.
+    private func finishOnboarding() {
+        if wantsPractice {
+            wantsPractice = false
+            startsPractice = true
+        } else {
+            configureAds()
         }
     }
 

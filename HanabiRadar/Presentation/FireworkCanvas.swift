@@ -1,4 +1,5 @@
 import SwiftUI
+import HanabiCapture
 
 /// One chrysanthemum shell: rays of glowing embers that shoot out, slow down and sink. Drawn as
 /// dots that grow and brighten toward the head of each ray, the way real stars burn.
@@ -115,10 +116,12 @@ struct FireworkCanvas: View {
     }
 }
 
-/// A single firework that goes off at a given moment, in the middle of the view. The practice
-/// mode shows it where the camera picture would be.
+/// A single firework that goes off at a given moment. The practice mode shows it where the
+/// camera picture would be.
 struct TimedFirework: View {
     let since: Date
+    /// Where it opens, as a point of the camera picture.
+    var at = NormalizedPoint(x: 0.5, y: 0.5)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let duration = 2.8
@@ -140,7 +143,7 @@ struct TimedFirework: View {
     private func canvas(progress: Double) -> some View {
         Canvas { context, size in
             FireworkShell(
-                center: CGPoint(x: size.width / 2, y: size.height / 2),
+                center: PreviewGeometry.point(at, in: size),
                 reach: min(Double(min(size.width, size.height)) * 0.42, 170), rays: 72, color: Theme.ember
             ).draw(progress: progress, in: context)
         }

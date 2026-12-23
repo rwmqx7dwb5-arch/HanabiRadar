@@ -24,11 +24,17 @@ jobs:
             tests: >-
               -only-testing:HanabiRadarUITests/MeasurementFlowUITests/testMeasureReviewAndSave
               -only-testing:HanabiRadarUITests/MeasurementFlowUITests/testMeasurementFitsInLandscape
+          - suite: ui-corrections
+            tests: >-
+              -only-testing:HanabiRadarUITests/MeasurementFlowUITests/testWrongDetectionsAreUndoneAndASavedSessionCanBeDeleted
+              -only-testing:HanabiRadarUITests/MeasurementFlowUITests/testTheGuideLeadsIntoPractice
           - suite: ui-tour
             tests: >-
               -only-testing:HanabiRadarUITests/MeasurementFlowUITests
               -skip-testing:HanabiRadarUITests/MeasurementFlowUITests/testMeasureReviewAndSave
               -skip-testing:HanabiRadarUITests/MeasurementFlowUITests/testMeasurementFitsInLandscape
+              -skip-testing:HanabiRadarUITests/MeasurementFlowUITests/testWrongDetectionsAreUndoneAndASavedSessionCanBeDeleted
+              -skip-testing:HanabiRadarUITests/MeasurementFlowUITests/testTheGuideLeadsIntoPractice
     steps:
       # Pin to a commit SHA before release for supply-chain hardening.
       - uses: actions/checkout@v4
@@ -81,7 +87,7 @@ jobs:
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
       - name: Export screenshots
-        if: always() && (matrix.suite == 'ui-flow' || matrix.suite == 'ui-tour')
+        if: always() && (matrix.suite == 'ui-flow' || matrix.suite == 'ui-corrections' || matrix.suite == 'ui-tour')
         run: |
           xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/attachments
           python3 - <<'PY'
@@ -96,7 +102,7 @@ jobs:
           PY
           sips -Z 1400 build/screenshots/*.png > /dev/null      # plenty to judge a layout
       - name: Upload screenshots
-        if: always() && (matrix.suite == 'ui-flow' || matrix.suite == 'ui-tour')
+        if: always() && (matrix.suite == 'ui-flow' || matrix.suite == 'ui-corrections' || matrix.suite == 'ui-tour')
         uses: actions/upload-artifact@v4
         with:
           name: screenshots-${{ matrix.suite }}
