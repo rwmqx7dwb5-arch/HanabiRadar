@@ -50,7 +50,7 @@ targets:
         # `ADMOB_APP_ID=... ADMOB_INTERSTITIAL_UNIT_ID=...`); never commit production ids (§29).
         ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
         ADMOB_INTERSTITIAL_UNIT_ID: ca-app-pub-3940256099942544/4411468910
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.hanabiradar
+        PRODUCT_BUNDLE_IDENTIFIER: app.hanabiradar
         PRODUCT_NAME: HanabiRadar
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
@@ -75,7 +75,7 @@ targets:
         product: HanabiCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.hanabiradar.tests
+        PRODUCT_BUNDLE_IDENTIFIER: app.hanabiradar.tests
         GENERATE_INFOPLIST_FILE: "YES"
         CODE_SIGNING_ALLOWED: "NO"
 
@@ -88,7 +88,7 @@ targets:
       - target: HanabiRadar
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.hanabiradar.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: app.hanabiradar.uitests
         GENERATE_INFOPLIST_FILE: "YES"
         CODE_SIGNING_ALLOWED: "NO"
 

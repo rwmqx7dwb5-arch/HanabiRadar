@@ -22,7 +22,7 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
     private let session = AVCaptureSession()
     private let videoOutput = AVCaptureVideoDataOutput()
     private let audioOutput = AVCaptureAudioDataOutput()
-    private let queue = DispatchQueue(label: "com.example.hanabiradar.capture")
+    private let queue = DispatchQueue(label: "app.hanabiradar.capture")
     private let lock = NSLock()
     private var onEvent: (@Sendable (UnifiedEvent) -> Void)?
     private var resources: Set<CaptureResource> = []

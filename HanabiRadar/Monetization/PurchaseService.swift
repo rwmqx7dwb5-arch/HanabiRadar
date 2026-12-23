@@ -24,7 +24,7 @@ protocol PurchaseService: Sendable {
 /// configured in App Store Connect / a .storekit file and an Apple account (owner-side),
 /// so runtime behavior is not verified here.
 struct StoreKitPurchaseService: PurchaseService {
-    static let premiumProductID = "com.example.hanabiradar.premium.lifetime"
+    static let premiumProductID = "app.hanabiradar.premium.lifetime"
 
     func isPremium() async -> Bool {
         for await result in Transaction.currentEntitlements {

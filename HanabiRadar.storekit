@@ -30,7 +30,7 @@
           "locale" : "ja_JP"
         }
       ],
-      "productID" : "com.example.hanabiradar.premium.lifetime",
+      "productID" : "app.hanabiradar.premium.lifetime",
       "referenceName" : "Premium (Lifetime)",
       "type" : "NonConsumable"
     }

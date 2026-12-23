@@ -18,7 +18,7 @@ final class DeviceMotionCaptureService: MotionCaptureService {
         guard manager.isDeviceMotionAvailable else {
             throw CaptureError.unavailable("device motion")
         }
-        queue.name = "com.example.hanabiradar.motion"
+        queue.name = "app.hanabiradar.motion"
         queue.maxConcurrentOperationCount = 1
         manager.deviceMotionUpdateInterval = 1.0 / 100.0
         manager.startDeviceMotionUpdates(using: .xTrueNorthZVertical, to: queue) { [weak self] motion, _ in

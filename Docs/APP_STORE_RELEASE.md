@@ -43,7 +43,7 @@
 
 ## StoreKit 商品説明（下書き）
 
-- 商品: プレミアム（買い切り・non-consumable）。ID 仮 `com.example.hanabiradar.premium.lifetime`。
+- 商品: プレミアム（買い切り・non-consumable）。ID `app.hanabiradar.premium.lifetime`。
 - 内容: 広告非表示・履歴無制限・CSV/JSON/GeoJSON エクスポート・詳細誤差。
 - 価格は App Store Connect で日本円の低価格帯を選択（コード非固定）。
 
