@@ -26,11 +26,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "All the figures" } }
       }
     },
-    "この花火の操作" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Actions for this burst" } }
-      }
-    },
     "この花火を除く" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove this burst" } }
@@ -66,7 +61,7 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Save" } }
       }
     },
-    "光ってから %@ で音が届きました。続けて測ると、より確かになります。" : {
+    "光ってから %@で音が届きました。続けて測ると、より確かになります。" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "The bang arrived %@ after the flash. Keep measuring for a surer result." } }
       }

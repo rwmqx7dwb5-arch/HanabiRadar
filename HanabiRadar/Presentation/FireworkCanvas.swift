@@ -8,7 +8,7 @@ struct FireworkShell {
     var rays: Int
     var color: Color
 
-    private static let dotsPerRay = 9
+    private static let dotsPerRay = 12
 
     /// `progress` runs from 0 (ignition) to 1 (burnt out).
     func draw(progress: Double, in context: GraphicsContext) {
@@ -20,7 +20,7 @@ struct FireworkShell {
         let alpha = 1 - pow(progress, 3)
 
         // The flash of the burst itself, gone almost at once.
-        let flash = pow(1 - progress, 3) * 0.7
+        let flash = pow(1 - progress, 4) * 0.8
         context.fill(
             Path(ellipseIn: CGRect(
                 x: Double(center.x) - reach, y: Double(center.y) - reach, width: reach * 2, height: reach * 2
@@ -31,11 +31,11 @@ struct FireworkShell {
             )
         )
 
-        let tail = 0.30 + 0.45 * progress
+        let tail = 0.12 + 0.45 * progress
         for dot in 0..<Self.dotsPerRay {
             let along = Double(dot) / Double(Self.dotsPerRay - 1)      // 0 at the tail, 1 at the head
             let position = tail + (1 - tail) * along
-            let radius = max(reach / 95, 0.5) * (0.45 + 0.85 * along)
+            let radius = max(reach / 95, 0.75) * (0.45 + 0.85 * along)
             var embers = Path()
             for ray in 0..<rays {
                 let distance = reach * Self.length(ofRay: ray) * spread * position
@@ -44,7 +44,7 @@ struct FireworkShell {
                 let y = Double(center.y) + sin(angle) * distance + fall * position
                 embers.addEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2))
             }
-            context.fill(embers, with: .color(color.opacity(alpha * (0.12 + 0.78 * along))))
+            context.fill(embers, with: .color(color.opacity(alpha * (0.15 + 0.85 * along))))
             if dot == Self.dotsPerRay - 1 {
                 context.fill(embers, with: .color(.white.opacity(alpha * 0.55)))
             }

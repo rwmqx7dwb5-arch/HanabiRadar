@@ -40,7 +40,7 @@ struct LiveMeasurements: Equatable {
         // Sound arrives in order, so only flashes after the last matched one can still be waited for.
         let lastMatched = pairs.last?.best.flash.onsetTime.seconds ?? -Double.infinity
         let pending = flashes.map(\.onsetTime.seconds)
-            .filter { $0 > lastMatched && nowSeconds - $0 <= maxWaitSeconds }
+            .filter { $0 > lastMatched && nowSeconds - $0 <= maxWaitSeconds && !excludedFlashes.contains($0) }
             .min()
         return LiveMeasurements(measured: measured, pendingFlashSeconds: pending)
     }

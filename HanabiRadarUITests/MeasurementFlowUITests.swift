@@ -64,8 +64,7 @@ final class MeasurementFlowUITests: XCTestCase {
         app.byID("burst-row-3").tap()
 
         // A false detection can be taken out before saving.
-        app.byID("burst-menu").tap()
-        app.buttons["この花火を除く"].firstMatch.tap()
+        app.byID("exclude-burst").tap()
         let confirm = app.buttons["除く"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         snapshot("14-result-exclude")
@@ -137,6 +136,9 @@ final class MeasurementFlowUITests: XCTestCase {
         snapshot("02-sample")
         app.buttons["上から"].firstMatch.tap()
         snapshot("02-sample-above")
+        app.buttons["横から"].firstMatch.tap()
+        _ = app.scrollTo("result-map-link")
+        snapshot("02-sample-side")
         app.scrollTo("result-numbers").tap()
         app.swipeUp()
         snapshot("03-sample-middle")

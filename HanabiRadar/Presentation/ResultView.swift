@@ -108,7 +108,7 @@ struct ResultView: View {
                     .accessibilityIdentifier("result-view")
                 Spacer()
                 if onExclude != nil, result.bursts.count > 1 {
-                    excludeMenu
+                    excludeButton
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -155,17 +155,17 @@ struct ResultView: View {
         .foregroundStyle(.secondary)
     }
 
-    private var excludeMenu: some View {
-        Menu {
-            Button("この花火を除く", systemImage: "minus.circle", role: .destructive) { confirmingExclusion = true }
+    private var excludeButton: some View {
+        Button {
+            confirmingExclusion = true
         } label: {
-            Image(systemName: "ellipsis.circle")
-                .font(.title3)
-                .frame(width: 44, height: 32)
+            Label("この花火を除く", systemImage: "minus.circle")
+                .font(.footnote.weight(.semibold))
+                .padding(.vertical, 8)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel(Text("この花火の操作"))
-        .accessibilityIdentifier("burst-menu")
+        .buttonStyle(.borderless)
+        .accessibilityIdentifier("exclude-burst")
         .confirmationDialog(
             "\(selected.id) 発目を結果から除きますか？", isPresented: $confirmingExclusion, titleVisibility: .visible
         ) {

@@ -249,6 +249,8 @@ struct MeasurementView: View {
                     Image(systemName: phaseSymbol).foregroundStyle(Theme.ember)
                 }
                 Text(phaseTitle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .accessibilityIdentifier("measurement-view")
                 Spacer(minLength: 8)
                 if showsSoundTrack {
@@ -265,7 +267,7 @@ struct MeasurementView: View {
             } else if model.phase == .ready, let latest = model.live.measured.last {
                 bigNumber(Text("約 \(Formatting.roughDistance(meters: latest.distanceMeters, metric: metric))"))
                     .accessibilityIdentifier("live-distance")
-                caption(Text("光ってから \(Formatting.seconds(latest.delaySeconds)) で音が届きました。続けて測ると、より確かになります。"))
+                caption(Text("光ってから \(Formatting.seconds(latest.delaySeconds))で音が届きました。続けて測ると、より確かになります。"))
             } else {
                 caption(Text(phaseMessage))
             }
