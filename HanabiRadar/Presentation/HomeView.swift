@@ -4,6 +4,8 @@ import SwiftData
 /// The home screen: one obvious action (measure), the latest result, and an explanation for
 /// people who have not measured anything yet.
 struct HomeView: View {
+    /// Set to start a practice run right away; reset once it has started.
+    @Binding private var startsPractice: Bool
     private let onShowHistory: () -> Void
 
     @Query(sort: \MeasurementSessionRecord.startedAt, order: .reverse)
@@ -12,6 +14,7 @@ struct HomeView: View {
     @State private var showingGuide = false
     @State private var session: MeasuringSession?
     @State private var sawResult = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private enum MeasuringSession: Int, Identifiable {
         case real, practice
@@ -19,7 +22,8 @@ struct HomeView: View {
     }
 
     /// Explicit: the `@Query` macro's private storage can make the memberwise init private.
-    init(onShowHistory: @escaping () -> Void = {}) {
+    init(startsPractice: Binding<Bool> = .constant(false), onShowHistory: @escaping () -> Void = {}) {
+        _startsPractice = startsPractice
         self.onShowHistory = onShowHistory
     }
 
@@ -32,11 +36,7 @@ struct HomeView: View {
                     latestSession(latest)
                         .padding(.bottom, 14)
                 }
-                practiceCard
-                if sessions.isEmpty {
-                    sampleCard
-                }
-                guideCard
+                tiles
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 32)
@@ -46,7 +46,7 @@ struct HomeView: View {
         .sheet(isPresented: $showingGuide) {
             GuideView { showingGuide = false }
         }
-        .fullScreenCover(item: $session, onDismiss: showSessionEndAd) { current in
+        .fullScreenCover(item: $session, onDismiss: sessionEnded) { current in
             MeasurementView(practice: current == .practice) { hadResult in
                 sawResult = hadResult
                 session = nil
@@ -54,13 +54,21 @@ struct HomeView: View {
             .preferredColorScheme(.dark)
             .tint(Theme.ember)
         }
+        .onChange(of: startsPractice) { _, starts in
+            guard starts else { return }
+            startsPractice = false
+            session = .practice
+        }
     }
 
-    /// Only once the measurement screen is gone, and only if it produced something.
-    private func showSessionEndAd() {
-        guard sawResult else { return }
+    /// An ad only once the measurement screen is gone, and only if it produced something.
+    private func sessionEnded() {
+        let showsAd = sawResult
         sawResult = false
-        Task { await AdsController.shared.show(.sessionEnd) }
+        Task {
+            await AdsController.shared.configure()      // not done yet after practice from the guide
+            if showsAd { await AdsController.shared.show(.sessionEnd) }
+        }
     }
 
     private var hero: some View {
@@ -118,61 +126,62 @@ struct HomeView: View {
         }
     }
 
-    private var practiceCard: some View {
-        Button {
-            session = .practice
-        } label: {
-            MenuCard(title: "練習してみる", detail: "花火がなくても、模擬の花火で測定の流れを試せます。") {
-                cardIcon("hand.tap")
+    /// Ways to get to know the app. Practice stands out until there is a real measurement.
+    @ViewBuilder
+    private var tiles: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 14)) : AnyLayout(HStackLayout(spacing: 14))
+        if sessions.isEmpty {
+            Button {
+                session = .practice
+            } label: {
+                MenuCard(title: "練習してみる", detail: "花火がなくても、模擬の花火で測定の流れを試せます。", symbol: "hand.tap")
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("go-practice")
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("go-practice")
-    }
-
-    private var sampleCard: some View {
-        NavigationLink {
-            DemoResultScreen()
-        } label: {
-            MenuCard(title: "サンプル結果を見る", detail: "距離や高さがどう表示されるか確認できます。") {
-                RadarPlot(
-                    bursts: DemoEstimate.session.bursts.map(\.summary), metric: metric, showsLabels: false
-                )
+        layout {
+            if sessions.isEmpty {
+                NavigationLink {
+                    DemoResultScreen()
+                } label: {
+                    MenuTile(title: "サンプル結果", detail: "何がわかるか見る", symbol: "scope")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("go-result")
+            } else {
+                Button {
+                    session = .practice
+                } label: {
+                    MenuTile(title: "練習", detail: "模擬の花火で試す", symbol: "hand.tap")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("go-practice")
             }
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("go-result")
-    }
-
-    private var guideCard: some View {
-        Button {
-            showingGuide = true
-        } label: {
-            MenuCard(title: "使い方", detail: "測定のしくみと、うまく測るコツ") {
-                cardIcon("questionmark.circle")
+            Button {
+                showingGuide = true
+            } label: {
+                MenuTile(title: "使い方", detail: "しくみと測るコツ", symbol: "questionmark.circle")
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("go-guide")
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("go-guide")
-    }
-
-    private func cardIcon(_ symbol: String) -> some View {
-        Image(systemName: symbol)
-            .font(.title2)
-            .foregroundStyle(Theme.ember)
+        .fixedSize(horizontal: false, vertical: true)       // both tiles as tall as the taller one
     }
 }
 
-/// A tappable card: a picture, what it opens, and a chevron.
-private struct MenuCard<Picture: View>: View {
+/// A tappable card: an icon, what it opens, and a chevron.
+private struct MenuCard: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
-    @ViewBuilder let picture: Picture
+    let symbol: String
 
     var body: some View {
         HStack(spacing: 14) {
-            picture
-                .frame(width: 48, height: 48)
+            Image(systemName: symbol)
+                .font(.title2)
+                .foregroundStyle(Theme.ember)
+                .frame(width: 40)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
@@ -188,6 +197,31 @@ private struct MenuCard<Picture: View>: View {
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
         }
+        .cardStyle()
+    }
+}
+
+/// Half the width of a card, two to a row.
+private struct MenuTile: View {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+    let symbol: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Image(systemName: symbol)
+                .font(.title2)
+                .foregroundStyle(Theme.ember)
+                .frame(minHeight: 32)       // symbols differ in height; the titles should line up
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.headline)
+            Text(detail)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
         .cardStyle()
     }
 }

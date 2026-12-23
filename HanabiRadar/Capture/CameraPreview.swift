@@ -20,12 +20,15 @@ protocol CameraPreviewSource: AnyObject {
 /// the iOS CI and exercised on a physical device via TestFlight, not compiled locally.
 struct CameraPreviewView: UIViewRepresentable {
     let session: AVCaptureSession?
+    /// Learns about the preview layer, so things can be drawn over the picture in the right place.
+    let projector: PreviewProjector
 
     func makeUIView(context: Context) -> PreviewContainerView {
         let view = PreviewContainerView()
         view.previewLayer.videoGravity = .resizeAspectFill
         view.previewLayer.session = session
         view.backgroundColor = .clear
+        projector.layer = view.previewLayer
         return view
     }
 

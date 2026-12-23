@@ -24,6 +24,10 @@ struct MeasurementView: View {
     @State private var showingSensors = false
     @State private var confirmingClose = false
     @State private var confirmingRestart = false
+    /// The burst the user is asked about; the next firework may go off while they decide.
+    @State private var excluding: LiveMeasurement?
+    @State private var confirmingExclusion = false
+    @State private var projector = PreviewProjector()
 
     /// `practice` plays simulated fireworks, so the flow can be tried without any.
     init(practice: Bool = false, onClose: @escaping (_ hadResult: Bool) -> Void = { _ in }) {
@@ -35,6 +39,10 @@ struct MeasurementView: View {
         ZStack {
             preview
                 .ignoresSafeArea()
+            SkyOverlay(
+                model: model.aimModel, projector: projector, metric: metric, arrowRadius: bracketSize / 2 + 34
+            )
+            .ignoresSafeArea()
             overlay
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
@@ -230,6 +238,16 @@ struct MeasurementView: View {
         .frame(maxWidth: 520)
         .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 28))
         .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(.white.opacity(0.14)))
+        // Here and not on its button, which goes away when the next firework goes off.
+        .confirmationDialog(
+            "\(excluding?.id ?? 0) 発目を結果から除きますか？",
+            isPresented: $confirmingExclusion, titleVisibility: .visible, presenting: excluding
+        ) { burst in
+            Button("除く", role: .destructive) { model.exclude(burst) }
+            Button("キャンセル", role: .cancel) {}
+        } message: { _ in
+            Text("花火ではない光や音を拾ったときに使います。")
+        }
     }
 
     private var showsSoundTrack: Bool {
@@ -271,9 +289,40 @@ struct MeasurementView: View {
             } else {
                 caption(Text(phaseMessage))
             }
+            correction
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
+    }
+
+    /// Undoes a wrong detection on the spot, before it spoils the measurements after it.
+    @ViewBuilder
+    private var correction: some View {
+        switch model.phase {
+        case .waitingForBang:
+            correctionButton("花火の光ではなかった", id: "skip-flash") { model.skipPendingFlash() }
+        case .ready:
+            correctionButton("この花火を除く", id: "exclude-newest") {
+                excluding = model.live.measured.last
+                confirmingExclusion = excluding != nil
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    private func correctionButton(
+        _ title: LocalizedStringKey, id: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: "minus.circle")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.ember)
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 
     @ViewBuilder
@@ -346,6 +395,9 @@ struct MeasurementView: View {
         case .failed: return "ほかのアプリがカメラを使っていないか確認してください。"
         case .soundUnavailable: return "距離の推定には爆発音が必要です。設定でマイクを許可してください。"
         case .waitingForFlash:
+            if model.missedBang {
+                return "さきほどの光の音は聞き取れませんでした。遠すぎるか、周りの音にまぎれた可能性があります。"
+            }
             return model.practice
                 ? "本番では、花火が開くあたりにカメラを向けて待ちます。"
                 : "花火が光って音が届くと、距離が自動で表示されます。"
@@ -395,11 +447,11 @@ struct MeasurementView: View {
     private var preview: some View {
         ZStack {
             if let session = model.previewSession {
-                CameraPreviewView(session: session)
+                CameraPreviewView(session: session, projector: projector)
             } else {
                 NightBackground()
                 if let since = model.pendingFlashDate {
-                    TimedFirework(since: since)
+                    TimedFirework(since: since, at: model.pendingFlashPoint)
                 }
             }
             // The middle of the picture, which is the direction the compass strip reads.

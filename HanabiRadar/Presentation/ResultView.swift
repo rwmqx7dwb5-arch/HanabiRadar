@@ -1,5 +1,4 @@
 import SwiftUI
-import MapKit
 import HanabiCore
 
 /// Renders a session's bursts honestly: every value is labelled an estimate, the coordinate
@@ -19,6 +18,8 @@ struct ResultView: View {
     var sampleNotice: LocalizedStringKey?
     /// When present, a burst that was detected by mistake can be taken out.
     var onExclude: ((_ burstID: Int) -> Void)?
+    /// Off while a measurement is still listening behind this screen.
+    var allowsHaptics = false
 
     @State private var selectedID: Int?
     @State private var showsNumbers = false
@@ -42,16 +43,24 @@ struct ResultView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                distanceCard
+                BurstFigures(summary: selected.summary, metric: metric) {
+                    if onExclude != nil, result.bursts.count > 1 {
+                        excludeButton
+                    }
+                }
                 if result.bursts.count > 1 {
                     BurstStrip(bursts: result.bursts.map(\.summary), metric: metric, selectedID: selected.id) { id in
                         withAnimation(.snappy) { selectedID = id }
                     }
                     .padding(.horizontal, -16)      // scrolls from edge to edge
                 }
-                BurstPlots(bursts: result.bursts.map(\.summary), selectedID: selected.id, metric: metric)
-                    .cardStyle()
-                mapCard(mapModel)
+                BurstPlots(
+                    bursts: result.bursts.map(\.summary), selectedID: selected.id, metric: metric,
+                    allowsHaptics: allowsHaptics
+                )
+                .cardStyle()
+                BurstMapCard(model: mapModel)
+                    .id(selected.flashSeconds)
                 if report.confidenceCategory != .high {
                     tipCard
                 }
@@ -93,67 +102,11 @@ struct ResultView: View {
                 }
             }
         }
+        .sensoryFeedback(.selection, trigger: selected.id) { _, _ in allowsHaptics }
         .task { isPremium = await PurchaseServices.shared.isPremium() }
     }
 
     // MARK: - Cards
-
-    /// Everything people ask first, in one view: how far, how high, which way, how sure.
-    private var distanceCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("花火までの距離（推定）")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("result-view")
-                Spacer()
-                if onExclude != nil, result.bursts.count > 1 {
-                    excludeButton
-                }
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: distance(uncertainty.distanceMedian))
-                    .font(.system(size: 60, weight: .bold, design: .rounded))
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                    .foregroundStyle(Theme.ember)
-                    .contentTransition(.numericText())
-                Text("95％の範囲: \(distance(uncertainty.distanceLow95)) – \(distance(uncertainty.distanceHigh95))")
-                    .font(.subheadline)
-            }
-            confidenceBadge
-            Divider()
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 92), spacing: 12, alignment: .topLeading)],
-                alignment: .leading, spacing: 14
-            ) {
-                MetricTile(
-                    estimate.heightAboveGround == nil ? "目線からの高さ" : "地上からの高さ",
-                    distance(estimate.heightAboveGround ?? estimate.relativeHeight)
-                )
-                MetricTile("方位", Formatting.azimuth(estimate.azimuthDegrees))
-                MetricTile("音が届くまで", Formatting.soundDelay(estimate: estimate))
-            }
-            comparisons
-        }
-        .cardStyle()
-    }
-
-    /// The same figures in terms people can picture.
-    private var comparisons: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("まっすぐ歩くと約 \(Formatting.walkingMinutes(meters: estimate.horizontalDistance)) 分", systemImage: "figure.walk")
-            if let height = Formatting.heightComparison(meters: estimate.heightAboveGround ?? estimate.relativeHeight) {
-                Label {
-                    Text(verbatim: height)
-                } icon: {
-                    Image(systemName: "ruler")
-                }
-            }
-        }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-    }
 
     private var excludeButton: some View {
         Button {
@@ -180,22 +133,6 @@ struct ResultView: View {
         }
     }
 
-    /// Icon, words and number together, so the level never depends on color alone.
-    private var confidenceBadge: some View {
-        let percent = Int((report.confidence * 100).rounded())
-        let color = ConfidenceStyle.color(report.confidenceCategory)
-        return Label {
-            Text("信頼度 \(Formatting.confidenceLabel(report.confidenceCategory))（\(percent)％）")
-        } icon: {
-            Image(systemName: ConfidenceStyle.symbol(report.confidenceCategory))
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(color)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(color.opacity(0.16), in: Capsule())
-    }
-
     private var tipCard: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "lightbulb")
@@ -210,37 +147,6 @@ struct ResultView: View {
             }
         }
         .cardStyle()
-    }
-
-    private func mapCard(_ model: BurstMapModel) -> some View {
-        NavigationLink {
-            BurstMapView(model: model)
-        } label: {
-            VStack(spacing: 0) {
-                Map(initialPosition: .region(model.region), interactionModes: []) {
-                    BurstMapContent(model: model)
-                }
-                .frame(height: 170)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                HStack {
-                    Label("地図で見る", systemImage: "map")
-                        .font(.headline)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.bold())
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-                .padding(16)
-            }
-            .background(Theme.cardFill)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
-            .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
-        }
-        .id(selected.flashSeconds)        // `initialPosition` applies once per map
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("result-map-link")
     }
 
     /// The figures behind the estimate, folded away: few people need them, but they are all here.
@@ -283,6 +189,7 @@ struct ResultView: View {
             CardTitle("爆発地点の直下（推定）")
             ValueRow("緯度経度", Formatting.coordinate(estimate.subpoint, precision: report.horizontalPrecision))
             ValueRow("95%範囲", String(localized: "半径約 \(distance(report.horizontalRadius95Meters))"))
+            ValueRow("信頼度", "\(Int((report.confidence * 100).rounded()))%")
             ValueRow("水平距離", distance(estimate.horizontalDistance))
             ValueRow("仰角", String(format: "%.0f°", estimate.elevationDegrees))
             footnote(Text(verbatim: Formatting.heightLine(estimate: estimate, metric: metric)))
@@ -342,7 +249,7 @@ struct DemoResultScreen: View {
     var body: some View {
         ResultView(
             result: DemoEstimate.session, metric: metric,
-            sampleNotice: "これはサンプルです。実際の測定結果ではありません。"
+            sampleNotice: "これはサンプルです。実際の測定結果ではありません。", allowsHaptics: true
         )
     }
 }

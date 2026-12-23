@@ -57,6 +57,31 @@ struct BurstMapModel: Equatable {
         )
     }
 
+    /// The map of a saved burst. History keeps no burst coordinates, but direction and distance
+    /// from where the user stood give them back.
+    static func build(observer: GeodeticCoordinate, summary: BurstSummary) -> BurstMapModel {
+        let azimuth = summary.azimuthDegrees * .pi / 180
+        let below = Geodesy.coordinate(
+            from: observer,
+            enuOffset: Vector3(sin(azimuth) * summary.horizontalMeters, cos(azimuth) * summary.horizontalMeters, 0)
+        )
+        let radius = summary.radius95Meters ?? summary.horizontalMeters * fallbackRadiusFraction
+        return BurstMapModel(
+            points: [
+                BurstMapPoint(id: "observer", kind: .observer, latitude: observer.latitude, longitude: observer.longitude),
+                BurstMapPoint(id: "subpoint", kind: .subpoint, latitude: below.latitude, longitude: below.longitude)
+            ],
+            circleCenterLatitude: below.latitude,
+            circleCenterLongitude: below.longitude,
+            circleRadiusMeters: radius,
+            isAreaOnly: summary.confidenceCategory == .low
+                || radius > EstimateReporter.Thresholds().coarseMaxMeters
+        )
+    }
+
+    /// For sessions saved without a radius: what a typical compass error of 6 degrees amounts to.
+    private static let fallbackRadiusFraction = 0.25
+
     /// A region that comfortably contains every point and the whole 95% circle (with padding
     /// and a sane minimum).
     var region: MKCoordinateRegion {

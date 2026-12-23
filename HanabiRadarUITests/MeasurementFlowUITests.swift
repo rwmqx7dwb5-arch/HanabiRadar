@@ -37,6 +37,7 @@ final class MeasurementFlowUITests: XCTestCase {
         XCTAssertTrue(app.byID("sound-count-up").waitForExistence(timeout: 20), "a flash starts the count-up")
         snapshot("10-measure-counting")
         XCTAssertTrue(app.byID("live-distance").waitForExistence(timeout: 20), "the bang gives a distance at once")
+        XCTAssertTrue(app.byID("sky-marker").waitForExistence(timeout: 5), "the burst is marked in the sky")
         snapshot("11-measure-distance")
 
         // Let the rest of the show play, then look at the result.
@@ -89,9 +90,55 @@ final class MeasurementFlowUITests: XCTestCase {
         XCTAssertTrue(app.byID("session-detail").waitForExistence(timeout: 10))
         XCTAssertTrue(app.navigationBars["Sumida River"].exists, "the session carries its name")
         snapshot("16-session-detail")
+        app.swipeUp()
+        snapshot("16-session-detail-map")
         app.openTab(.history)
         XCTAssertTrue(app.byID("history-view").waitForExistence(timeout: 10))
         snapshot("17-history")
+    }
+
+    func testWrongDetectionsAreUndoneAndASavedSessionCanBeDeleted() {
+        let app = launch(["-demo-capture"])
+        XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 30))
+        app.byID("go-measurement").tap()
+
+        // The first light "wasn't a firework": the count-up ends without a measurement.
+        XCTAssertTrue(app.byID("skip-flash").waitForExistence(timeout: 20))
+        app.byID("skip-flash").tap()
+        XCTAssertTrue(app.byID("skip-flash").waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.byID("live-distance").exists)
+
+        // The other two are measured; nothing goes off after them, so there is time to tap.
+        let analyze = app.byID("analyze-button")
+        let two = NSPredicate(format: "exists == true AND label CONTAINS '2'")
+        wait(for: [expectation(for: two, evaluatedWith: analyze)], timeout: 40)
+        XCTAssertTrue(app.byID("exclude-newest").waitForExistence(timeout: 5))
+        snapshot("18-measure-correction")
+        app.byID("exclude-newest").tap()
+        let confirm = app.buttons["除く"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+
+        let one = NSPredicate(format: "exists == true AND label CONTAINS '1'")
+        wait(for: [expectation(for: one, evaluatedWith: analyze)], timeout: 30)
+        analyze.tap()
+        XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
+        XCTAssertFalse(app.byID("burst-row-2").exists)
+        app.byID("save-to-history").tap()
+        let finish = app.byID("finish-measurement")
+        XCTAssertTrue(finish.waitForExistence(timeout: 10))
+        finish.tap()
+
+        app.scrollTo("latest-session").tap()
+        XCTAssertTrue(app.byID("session-menu").waitForExistence(timeout: 10))
+        app.byID("session-menu").tap()
+        let delete = app.buttons["削除"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        XCTAssertTrue(app.staticTexts["この操作は取り消せません。"].waitForExistence(timeout: 5), "deleting asks first")
+        app.buttons["削除"].firstMatch.tap()
+        XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.byID("latest-session").waitForNonExistence(timeout: 10))
     }
 
     func testPracticeNeedsNoFireworksAndSavesNothing() {
@@ -134,6 +181,11 @@ final class MeasurementFlowUITests: XCTestCase {
         app.scrollTo("go-result").tap()
         XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 15))
         snapshot("02-sample")
+        app.scrollTo("replay-sound").tap()
+        Thread.sleep(forTimeInterval: 2)
+        snapshot("02-sample-replay")
+        app.swipeDown()
+        app.swipeDown()
         app.buttons["上から"].firstMatch.tap()
         snapshot("02-sample-above")
         app.buttons["横から"].firstMatch.tap()
@@ -175,6 +227,20 @@ final class MeasurementFlowUITests: XCTestCase {
         let middle = app.windows.firstMatch.frame.midX
         XCTAssertGreaterThan(app.byID("analyze-button").frame.minX, middle + 48, "the panel must not cover the aim point")
         XCTAssertTrue(app.byID("close-measurement").isHittable)
+    }
+
+    func testTheGuideLeadsIntoPractice() {
+        let app = launch(["-force-onboarding"])
+        let next = app.byID("guide-next")
+        XCTAssertTrue(next.waitForExistence(timeout: 30))
+        for _ in 1...2 {
+            next.tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        app.byID("guide-practice").tap()
+        XCTAssertTrue(app.byID("practice-badge").waitForExistence(timeout: 15))
+        app.byID("close-measurement").tap()
+        XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 10))
     }
 
     func testGuidePages() {

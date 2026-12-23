@@ -1,6 +1,86 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "%@ – %@ の間（95％の確率）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Between %1$@ and %2$@ (95% likely)" } }
+      }
+    },
+    "信頼度" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Confidence" } }
+      }
+    },
+    "音が届くまでを再生" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Replay the sound's journey" } }
+      }
+    },
+    "停止" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stop" } }
+      }
+    },
+    "花火は画面の外です" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The fireworks are outside the picture" } }
+      }
+    },
+    "花火の光ではなかった" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "That wasn't a firework" } }
+      }
+    },
+    "さきほどの光の音は聞き取れませんでした。遠すぎるか、周りの音にまぎれた可能性があります。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The bang of the last flash wasn't heard. It may be too far away, or lost in the noise around you." } }
+      }
+    },
+    "まず練習してみる" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Try a practice run first" } }
+      }
+    },
+    "サンプル結果" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sample result" } }
+      }
+    },
+    "何がわかるか見る" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "See what you get" } }
+      }
+    },
+    "模擬の花火で試す" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "With simulated fireworks" } }
+      }
+    },
+    "しくみと測るコツ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The idea, and good tips" } }
+      }
+    },
+    "この測定を削除しますか？" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete this measurement?" } }
+      }
+    },
+    "その他" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "More" } }
+      }
+    },
+    "日付" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Date" } }
+      }
+    },
+    "時刻" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Time" } }
+      }
+    },
     "%lld 発目を結果から除きますか？" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove burst %lld from the result?" } }
@@ -106,11 +186,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Horizontal distance" } }
       }
     },
-    "測定のしくみと、うまく測るコツ" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "How it works, and tips for good results" } }
-      }
-    },
     "測定の名前" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Name of this measurement" } }
@@ -161,11 +236,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Detailed error figures (Premium)" } }
       }
     },
-    "距離や高さがどう表示されるか確認できます。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "See how distance and height are shown." } }
-      }
-    },
     "連発より、間をおいて上がる花火が向いています" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Well-spaced fireworks work better than rapid volleys" } }
@@ -184,11 +254,6 @@
     "%lld 発目" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Burst %lld" } }
-      }
-    },
-    "%@・高さ %@" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · height %2$@" } }
       }
     },
     "iPhone の向きがわかりません" : {
@@ -936,11 +1001,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "See all" } }
       }
     },
-    "サンプル結果を見る" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "View sample result" } }
-      }
-    },
     "使い方" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "How it works" } }
@@ -1079,16 +1139,6 @@
     "花火までの距離（推定）" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Distance to the burst (estimate)" } }
-      }
-    },
-    "95％の範囲: %@ – %@" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "95%% range: %@ – %@" } }
-      }
-    },
-    "信頼度 %@（%lld％）" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Confidence: %@ (%lld%%)" } }
       }
     },
     "主な誤差要因: %@" : {

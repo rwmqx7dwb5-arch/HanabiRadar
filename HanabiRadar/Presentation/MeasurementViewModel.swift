@@ -23,6 +23,10 @@ final class MeasurementViewModel: ObservableObject {
     @Published private(set) var live = LiveMeasurements()
     /// Wall-clock time of the pending flash, for the on-screen count-up.
     @Published private(set) var pendingFlashDate: Date?
+    /// Where in the camera picture that flash was.
+    private(set) var pendingFlashPoint = NormalizedPoint(x: 0.5, y: 0.5)
+    /// True after a flash whose bang never came, until the next flash: worth explaining.
+    @Published private(set) var missedBang = false
     @Published private(set) var attitudeCount = 0
     @Published private(set) var locationCount = 0
     /// Where the camera points right now. Not published here: it changes constantly.
@@ -93,6 +97,8 @@ final class MeasurementViewModel: ObservableObject {
     private var sessionStartedAt = Date()
     /// Flashes (by onset) the user took out of the session.
     private var excludedFlashes: Set<Double> = []
+    /// Where in the sky each flash (by onset) was seen.
+    private var flashDirections: [Double: Vector3] = [:]
     /// A scripted show instead of the camera, to try the app without fireworks. Uses no sensors,
     /// permissions or network, and nothing from it can be saved.
     let practice: Bool
@@ -224,6 +230,8 @@ final class MeasurementViewModel: ObservableObject {
             latestIntrinsics = metadata.intrinsics
             if let flash = flashDetector.process(luminance) {
                 flashes.append(flash)
+                missedBang = false
+                rememberDirection(of: flash)
                 flashCount = flashes.count
                 flashEventID += 1
                 refreshLive()
@@ -251,8 +259,46 @@ final class MeasurementViewModel: ObservableObject {
         if updated.pendingFlashSeconds != live.pendingFlashSeconds {
             // The detector reports a flash a moment after its onset; count from the onset.
             pendingFlashDate = updated.pendingFlashSeconds.map { Date().addingTimeInterval($0 - now) }
+            if let flash = flashes.first(where: { $0.onsetTime.seconds == updated.pendingFlashSeconds }) {
+                pendingFlashPoint = flash.centroid
+            }
         }
         if updated != live { live = updated }
+        aimModel.show(
+            markers: live.measured.compactMap { burst in
+                flashDirections[burst.flashSeconds].map {
+                    SkyMarker(id: burst.id, direction: $0, distanceMeters: burst.distanceMeters)
+                }
+            },
+            pending: live.pendingFlashSeconds.flatMap { flashDirections[$0] }
+        )
+    }
+
+    private func rememberDirection(of flash: FlashCandidate) {
+        guard let intrinsics = usableIntrinsics,
+              let attitude = coordinator?.timeline.interpolatedAttitude(at: flash.onsetTime) else { return }
+        flashDirections[flash.onsetTime.seconds] = SkyProjection.direction(
+            of: flash.centroid, intrinsics: intrinsics, deviceToENU: attitude
+        )
+    }
+
+    private var usableIntrinsics: CameraIntrinsics? {
+        latestIntrinsics.flatMap { $0.fx > 0 && $0.fy > 0 ? $0 : nil }
+    }
+
+    /// The light being timed wasn't a firework. Forgotten altogether, so it can't claim the bang
+    /// of a real one.
+    func skipPendingFlash() {
+        guard let pending = live.pendingFlashSeconds else { return }
+        flashes.removeAll { $0.onsetTime.seconds == pending }
+        flashCount = flashes.count
+        refreshLive()
+    }
+
+    /// Takes a measured burst out, e.g. when a car horn passed for its bang.
+    func exclude(_ burst: LiveMeasurement) {
+        excludedFlashes.insert(burst.flashSeconds)
+        refreshLive()
     }
 
     private func publishTelemetryIfDue(at seconds: Double) {
@@ -264,6 +310,7 @@ final class MeasurementViewModel: ObservableObject {
         latestAudioEnergy = telemetry.audioEnergy
         if let pending = live.pendingFlashSeconds, seconds - pending > LiveMeasurements.maxWaitSeconds {
             refreshLive()      // that bang is not coming any more
+            missedBang = true
         }
         refreshMotionLocation()
     }
@@ -272,7 +319,7 @@ final class MeasurementViewModel: ObservableObject {
     /// burst (§ detection → estimation → result). Presents the result sheet, or raises the
     /// "couldn't detect a burst" alert when nothing pairs.
     func analyze() async {
-        guard let coordinator, let intrinsics = latestIntrinsics, intrinsics.fx > 0, intrinsics.fy > 0 else {
+        guard let coordinator, let intrinsics = usableIntrinsics else {
             analysisIssue = .noBurst
             return
         }
@@ -394,6 +441,9 @@ final class MeasurementViewModel: ObservableObject {
         flashes.removeAll()
         transients.removeAll()
         excludedFlashes.removeAll()
+        flashDirections.removeAll()
+        aimModel.show(markers: [], pending: nil)
+        missedBang = false
         savedRecord = nil
         latestIntrinsics = nil
         flashCount = 0
@@ -407,12 +457,8 @@ final class MeasurementViewModel: ObservableObject {
     }
 
     private func seedMockMotionLocation(_ coordinator: CaptureCoordinator) {
-        // The back camera looks along the device's -z axis; tilt it up at the demo's fireworks.
-        let azimuth = DemoCaptureBackend.azimuthDegrees * .pi / 180
-        let elevation = DemoCaptureBackend.elevationDegrees * .pi / 180
-        let ray = Vector3(cos(elevation) * sin(azimuth), cos(elevation) * cos(azimuth), sin(elevation))
         coordinator.ingest(attitude: Timed(
-            time: CaptureTimestamp(seconds: 0), value: Quaternion(from: Vector3(0, 0, -1), to: ray)
+            time: CaptureTimestamp(seconds: 0), value: DemoCaptureBackend.deviceToENU
         ))
         coordinator.ingest(location: Timed(
             time: CaptureTimestamp(seconds: 0),
@@ -432,17 +478,23 @@ final class MeasurementViewModel: ObservableObject {
         refreshAim()
     }
 
-    /// Fast enough for the compass to follow the hand smoothly, unlike the other readings.
+    /// As often as the picture changes, so the sky markers stay on it, unlike the other readings.
     private func refreshAimIfDue(at seconds: Double) {
-        if let last = lastAimAt, abs(seconds - last) < 1.0 / 15 { return }
+        if let last = lastAimAt, abs(seconds - last) < 0.03 { return }
         lastAimAt = seconds
         refreshAim()
     }
 
     private func refreshAim() {
-        aimModel.update(coordinator?.timeline.attitude.newest.map { sample in
-            let angles = DeviceFrames.aim(deviceToENU: sample.value)
-            return AimModel.Aim(azimuthDegrees: angles.azimuthDegrees, elevationDegrees: angles.elevationDegrees)
-        })
+        let attitude = coordinator?.timeline.attitude.newest?.value
+        aimModel.update(
+            attitude.map { attitude in
+                let angles = DeviceFrames.aim(deviceToENU: attitude)
+                return AimModel.Aim(azimuthDegrees: angles.azimuthDegrees, elevationDegrees: angles.elevationDegrees)
+            },
+            pose: attitude.flatMap { attitude in
+                usableIntrinsics.map { AimModel.Pose(deviceToENU: attitude, intrinsics: $0) }
+            }
+        )
     }
 }

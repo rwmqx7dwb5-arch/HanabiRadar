@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Where the burst goes in a side-view drawing: observer at the bottom left, true angle, scaled
 /// to fit. Pure, so the geometry is unit-tested apart from the drawing.
@@ -23,6 +24,20 @@ struct SightDiagram: View {
     let bursts: [BurstSummary]
     let selectedID: Int?
     let metric: Bool
+    /// A moment of the replay, or nil for the still picture.
+    var replay: Replay?
+
+    /// The burst going off again, in real time.
+    struct Replay {
+        /// Seconds since the flash.
+        var elapsed: Double
+        /// How long the bang took.
+        var delay: Double
+
+        var hasArrived: Bool { elapsed >= delay }
+        /// How far the sound has come, 0...1.
+        var traveled: Double { delay > 0 ? min(max(elapsed / delay, 0), 1) : 1 }
+    }
 
     private static let towerMeters = 333.0
 
@@ -78,13 +93,18 @@ struct SightDiagram: View {
         _ burst: BurstSummary, at point: CGPoint, observer: CGPoint, ground: Double, width: Double,
         in context: GraphicsContext
     ) {
-        line([observer, point], Theme.ember, width: 2.5, in: context)
+        if let replay {
+            drawSound(replay, from: point, to: observer, width: width, in: context)
+        } else {
+            line([observer, point], Theme.ember, width: 2.5, in: context)
+        }
         var drop = Path()
         drop.move(to: point)
         drop.addLine(to: CGPoint(x: Double(point.x), y: ground))
         context.stroke(drop, with: .color(.white.opacity(0.5)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-        // A still picture of a burst that has just opened.
-        FireworkShell(center: point, reach: 28, rays: 40, color: Theme.ember).draw(progress: 0.5, in: context)
+        // Opens at once and hangs there while its sound is on the way; the still picture is the open burst.
+        let opened = replay.map { min(0.05 + $0.elapsed * 0.6, 0.5) } ?? 0.5
+        FireworkShell(center: point, reach: 28, rays: 40, color: Theme.ember).draw(progress: opened, in: context)
 
         // Labels stay inside the picture whichever side the burst is on.
         let x = min(max(Double(point.x), 44), width - 44)
@@ -97,6 +117,48 @@ struct SightDiagram: View {
             Text(verbatim: Formatting.distance(meters: burst.heightMeters, metric: metric))
                 .font(.caption.weight(.semibold)).foregroundStyle(.white),
             at: CGPoint(x: Double(point.x) - 8, y: (Double(point.y) + 30 + ground) / 2), anchor: .trailing
+        )
+    }
+
+    /// The sound on its way from the burst to the user, with the seconds counting up.
+    private func drawSound(
+        _ replay: Replay, from burst: CGPoint, to observer: CGPoint, width: Double, in context: GraphicsContext
+    ) {
+        let dx = Double(observer.x - burst.x), dy = Double(observer.y - burst.y)
+        line([burst, observer], .white.opacity(0.25), width: 1.5, in: context)
+        let front = CGPoint(x: Double(burst.x) + dx * replay.traveled, y: Double(burst.y) + dy * replay.traveled)
+        line([burst, front], Theme.rose, width: 2.5, in: context)
+
+        if replay.hasArrived {
+            let since = replay.elapsed - replay.delay
+            context.stroke(
+                Path(ellipseIn: circle(observer, 10 + since * 40)),
+                with: .color(Theme.rose.opacity(max(1 - since, 0))), lineWidth: 3
+            )
+        } else {
+            let heading = Angle(radians: atan2(dy, dx))
+            for wave in 0..<3 {
+                let radius = (dx * dx + dy * dy).squareRoot() * replay.traveled - Double(wave) * 9
+                guard radius > 0 else { continue }
+                // About the same length all the way, instead of growing out of the picture.
+                let half = Angle(radians: min(24 / radius, 0.9))
+                var arc = Path()
+                arc.addArc(
+                    center: burst, radius: radius, startAngle: heading - half, endAngle: heading + half, clockwise: false
+                )
+                context.stroke(
+                    arc, with: .color(Theme.rose.opacity(0.95 - Double(wave) * 0.28)),
+                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                )
+            }
+        }
+        // In the corner the burst isn't in.
+        let isBurstRight = Double(burst.x) > width / 2
+        context.draw(
+            Text(verbatim: Formatting.seconds(min(replay.elapsed, replay.delay)))
+                .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(replay.hasArrived ? Theme.ember : .white),
+            at: CGPoint(x: isBurstRight ? 0 : width, y: 0), anchor: isBurstRight ? .topLeading : .topTrailing
         )
     }
 
@@ -133,15 +195,21 @@ struct SightDiagram: View {
     }
 }
 
-/// The bursts of a session drawn from the side or from above, with a switch between the two.
+/// The bursts of a session drawn from the side or from above, with a switch between the two. From
+/// the side, the selected burst can go off again with its sound arriving as late as it really did.
 struct BurstPlots: View {
     let bursts: [BurstSummary]
     let selectedID: Int?
     let metric: Bool
+    /// Off while the microphone may still be listening for bangs.
+    var allowsHaptics = false
 
     private enum Viewpoint: Hashable { case side, above }
 
     @State private var viewpoint = Viewpoint.side
+    @State private var replayStart: Date?
+
+    private var delay: Double? { bursts.first { $0.id == selectedID }?.soundDelay }
 
     var body: some View {
         VStack(spacing: 16) {
@@ -153,13 +221,56 @@ struct BurstPlots: View {
             .accessibilityIdentifier("viewpoint-picker")
             switch viewpoint {
             case .side:
-                SightDiagram(bursts: bursts, selectedID: selectedID, metric: metric)
+                sideView
+                if delay != nil { replayButton }
             case .above:
                 RadarPlot(bursts: bursts, selectedID: selectedID, metric: metric)
                     .frame(maxWidth: 340)
                     .frame(maxWidth: .infinity)
             }
         }
+        .onChange(of: selectedID) { _, _ in replayStart = nil }
+        .onChange(of: viewpoint) { _, _ in replayStart = nil }
+        .task(id: replayStart) { await finishReplay() }
+    }
+
+    @ViewBuilder
+    private var sideView: some View {
+        if let replayStart, let delay {
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+                SightDiagram(
+                    bursts: bursts, selectedID: selectedID, metric: metric,
+                    replay: .init(elapsed: max(timeline.date.timeIntervalSince(replayStart), 0), delay: delay)
+                )
+            }
+        } else {
+            SightDiagram(bursts: bursts, selectedID: selectedID, metric: metric)
+        }
+    }
+
+    private var replayButton: some View {
+        Button {
+            replayStart = replayStart == nil ? Date() : nil
+        } label: {
+            if replayStart == nil {
+                Label("音が届くまでを再生", systemImage: "play.fill")
+            } else {
+                Label("停止", systemImage: "stop.fill")
+            }
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .accessibilityIdentifier("replay-sound")
+    }
+
+    /// Waits for the bang, then returns to the still picture.
+    private func finishReplay() async {
+        guard let replayStart, let delay else { return }
+        try? await Task.sleep(for: .seconds(max(delay - Date().timeIntervalSince(replayStart), 0)))
+        guard !Task.isCancelled else { return }
+        if allowsHaptics { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
+        try? await Task.sleep(for: .seconds(1.5))
+        guard !Task.isCancelled else { return }
+        self.replayStart = nil
     }
 }
 
