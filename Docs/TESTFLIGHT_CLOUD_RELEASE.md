@@ -22,9 +22,8 @@ Fastlane（`match` / `gym` / `pilot`）＋ App Store Connect API キーで完結
 登録後、**Team ID**（Membership details に表示、例 `A1B2C3D4E5`）を控える → secret `DEVELOPMENT_TEAM`。
 
 ### 2. 本番用 Bundle ID を決めて App ID を登録
-`com.example.hanabiradar` は**プレースホルダで提出不可**。自分のドメイン等で一意な ID
-（例 `com.<yourname>.hanabiradar`）を決め、App Store Connect / Developer サイトで App ID を登録する
-（Certificates, Identifiers & Profiles → Identifiers）。→ secret `APP_IDENTIFIER`。
+本番 Bundle ID は `app.hanabiradar`（Developer サイトで WeatherKit を有効にして登録済み）。
+→ secret `APP_IDENTIFIER`。
 - ローカルでビルドもするなら [`project.yml`](../project.yml) の `PRODUCT_BUNDLE_IDENTIFIER` も同値に更新
   （クラウドレーンは `xcargs` で上書きするので必須ではない）。
 - WeatherKit を実機で使うなら、この App ID で WeatherKit capability を有効化（初回は未設定でもビルド・

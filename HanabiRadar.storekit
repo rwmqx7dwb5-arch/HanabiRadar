@@ -15,7 +15,7 @@
   ],
   "products" : [
     {
-      "displayPrice" : "160",
+      "displayPrice" : "100",
       "familyShareable" : false,
       "internalID" : "1263ee59-d51d-451a-8b97-43e543ef17d8",
       "localizations" : [
@@ -30,7 +30,7 @@
           "locale" : "ja_JP"
         }
       ],
-      "productID" : "com.example.hanabiradar.premium.lifetime",
+      "productID" : "app.hanabiradar.premium.lifetime",
       "referenceName" : "Premium (Lifetime)",
       "type" : "NonConsumable"
     }

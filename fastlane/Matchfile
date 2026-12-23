@@ -5,4 +5,4 @@
 git_url(ENV["MATCH_GIT_URL"])
 storage_mode("git")
 type("appstore")
-app_identifier([ENV["APP_IDENTIFIER"] || "com.example.hanabiradar"])
+app_identifier([ENV["APP_IDENTIFIER"] || "app.hanabiradar"])

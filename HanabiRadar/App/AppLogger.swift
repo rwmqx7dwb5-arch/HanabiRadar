@@ -3,7 +3,7 @@ import HanabiCapture
 
 /// Routes structured capture logs to OSLog. Never logs precise location or raw audio.
 final class AppLogger: StructuredLogging {
-    private let logger = Logger(subsystem: "com.example.hanabiradar", category: "capture")
+    private let logger = Logger(subsystem: "app.hanabiradar", category: "capture")
 
     func log(_ event: LogEvent) {
         let line = "[\(event.category)] \(event.message)"

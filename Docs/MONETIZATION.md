@@ -18,7 +18,7 @@
 
 ## StoreKit 2（買い切り・non-consumable）
 
-- 商品 ID（仮）: `com.example.hanabiradar.premium.lifetime`。価格はコードに固定せず App Store Connect で
+- 商品 ID: `app.hanabiradar.premium.lifetime`。価格はコードに固定せず App Store Connect で
   日本円の低価格帯（100 円台に近い）を選択できる構造。
 - `PurchaseService` プロトコルで抽象化。実装 `StoreKitPurchaseService`:
   - 権限判定は `Transaction.currentEntitlements` から導出（UserDefaults の Bool で管理しない・§29）。

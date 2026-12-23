@@ -140,7 +140,7 @@ automated UI tests (see TESTING.md).
 
 ## 8. StoreKit 商品説明
 
-- **商品**: プレミアム（買い切り・non-consumable）。商品 ID 仮 `com.example.hanabiradar.premium.lifetime`。
+- **商品**: プレミアム（買い切り・non-consumable）。商品 ID `app.hanabiradar.premium.lifetime`。
 - **内容**: 広告非表示・履歴無制限・CSV/JSON/GeoJSON エクスポート・詳細な誤差情報。
 - **価格**: App Store Connect で日本円の低価格帯（100 円台目安）を選択。コード非固定。
   ローカル検証用の [`HanabiRadar.storekit`](../HanabiRadar.storekit) は displayPrice を仮値で保持

@@ -10,7 +10,7 @@
 
 default_platform(:ios)
 
-APP_ID = ENV["APP_IDENTIFIER"] || "com.example.hanabiradar"
+APP_ID = ENV["APP_IDENTIFIER"] || "app.hanabiradar"
 XCODEPROJ = "HanabiRadar.xcodeproj"
 
 platform :ios do
