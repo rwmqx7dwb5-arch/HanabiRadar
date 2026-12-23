@@ -10,7 +10,7 @@ struct HistoryView: View {
     var metric = true
     /// Export is a premium feature (§18); free users get a path to the purchase screen instead.
     var isPremium = true
-    var purchaseService: PurchaseService = StoreKitPurchaseService()
+    var purchaseService: PurchaseService = PurchaseServices.shared
     var onDelete: ((MeasurementSessionRecord) -> Void)?
 
     var body: some View {
@@ -23,15 +23,30 @@ struct HistoryView: View {
                 )
             } else {
                 List {
-                    ForEach(sessions, id: \.id) { session in
-                        row(session)
-                    }
-                    .onDelete { indexSet in
-                        for index in indexSet { onDelete?(sessions[index]) }
+                    Section {
+                        ForEach(sessions, id: \.id) { session in
+                            NavigationLink {
+                                SessionDetailView(session: session, metric: metric)
+                            } label: {
+                                SessionRow(session: session, metric: metric)
+                            }
+                        }
+                        .onDelete { indexSet in
+                            // Resolve first: deleting changes what the indices refer to.
+                            let doomed = indexSet.map { sessions[$0] }
+                            for session in doomed { onDelete?(session) }
+                        }
+                        .listRowBackground(Theme.cardFill)
+                    } footer: {
+                        if !isPremium {
+                            Text("無料版では最新 \(SessionStore.freeRetentionLimit) 件まで保存されます。")
+                        }
                     }
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .nightList()
         .navigationTitle("履歴")
         .toolbar {
             if sessions.isEmpty == false {
@@ -51,21 +66,35 @@ struct HistoryView: View {
         }
         .accessibilityIdentifier("history-view")
     }
+}
 
-    private func row(_ session: MeasurementSessionRecord) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(session.startedAt, format: .dateTime.year().month().day().hour().minute())
-                .font(.headline)
-            Text("測定 \(session.usedBurstCount)/\(session.burstCount) 発 ・ 推定区域 \(session.launchClusterCount) 箇所")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            if let distance = session.representativeDistanceMeters {
-                Text("代表距離 約 \(Formatting.distance(meters: distance, metric: metric))")
-                    .font(.caption)
+/// One session in a list: when, how far, how many.
+struct SessionRow: View {
+    let session: MeasurementSessionRecord
+    let metric: Bool
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "sparkles")
+                .font(.title3)
+                .foregroundStyle(Theme.ember)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(session.startedAt, format: .dateTime.year().month().day().hour().minute())
+                    .font(.headline)
+                Text("花火 \(session.usedBurstCount) 発")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+            Spacer(minLength: 8)
+            if let distance = session.representativeDistanceMeters {
+                Text(verbatim: Formatting.distance(meters: distance, metric: metric))
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Theme.ember)
+            }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -78,23 +107,20 @@ struct HistoryScreen: View {
     private var sessions: [MeasurementSessionRecord]
     @AppStorage("unit.distanceMetric") private var metric = true
     @State private var isPremium = false
-    private let purchaseService: PurchaseService =
-        AppLaunch.useMockSensors ? MockPurchaseService(premium: false) : StoreKitPurchaseService()
 
     var body: some View {
         HistoryView(
-            sessions: sessions, metric: metric, isPremium: isPremium, purchaseService: purchaseService
+            sessions: sessions, metric: metric, isPremium: isPremium
         ) { record in
             context.delete(record)
             try? context.save()
         }
-        .task { isPremium = await purchaseService.isPremium() }
+        .task { isPremium = await PurchaseServices.shared.isPremium() }
     }
 }
 
-/// A demo history built from in-memory records (not persisted) for the skeleton and the
-/// preview. Real history is fed by `SessionStore`.
-struct DemoHistoryScreen: View {
+/// In-memory records for the preview. Real history is fed by `SessionStore`.
+private struct DemoHistoryScreen: View {
     private let demo: [MeasurementSessionRecord] = {
         let base = Date(timeIntervalSince1970: 1_700_000_000)
         return [

@@ -22,6 +22,9 @@ struct SessionAnalyzer {
         var sightingCount: Int
         /// True when live WeatherKit conditions were applied (so Apple's attribution must be shown).
         var weatherLive: Bool = false
+        /// The air temperature at the observer used for the sound speed (a fixed fallback
+        /// value when `weatherLive` is false).
+        var temperatureCelsius: Double
     }
 
     /// Live conditions used to size the error bars honestly (§14): the observer's weather
@@ -42,11 +45,13 @@ struct SessionAnalyzer {
         timeline: SynchronizedTimeline,
         intrinsics: CameraIntrinsics,
         conditions: Conditions,
+        cameraToDevice: Quaternion = .identity,
         elevationProvider: ElevationProviding? = nil,
         weatherProvider: WeatherConditionsProviding? = nil
     ) async -> Result? {
         let sightings = BurstPipeline().sightings(
-            flashes: flashes, transients: transients, timeline: timeline, intrinsics: intrinsics
+            flashes: flashes, transients: transients, timeline: timeline, intrinsics: intrinsics,
+            cameraToDevice: cameraToDevice
         )
         guard sightings.isEmpty == false else { return nil }
 
@@ -113,7 +118,8 @@ struct SessionAnalyzer {
             observer: best.sighting.observer,
             summary: summary,
             sightingCount: sightings.count,
-            weatherLive: weatherLive
+            weatherLive: weatherLive,
+            temperatureCelsius: observerWeather.temperatureCelsius
         )
     }
 

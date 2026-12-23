@@ -16,6 +16,19 @@ protocol PurchaseService: Sendable {
     func isPremium() async -> Bool
     func purchasePremium() async throws -> PurchaseOutcome
     func restore() async throws -> Bool
+    /// The store's localized price, or nil when the product can't be loaded. Never hard-coded.
+    func premiumDisplayPrice() async -> String?
+}
+
+extension PurchaseService {
+    func premiumDisplayPrice() async -> String? { nil }
+}
+
+/// The service the app's screens share: StoreKit in a normal run, an in-memory mock only in
+/// UI tests / `-mock-sensors`.
+enum PurchaseServices {
+    static let shared: PurchaseService = AppLaunch.useMockSensors
+        ? MockPurchaseService(premium: false) : StoreKitPurchaseService()
 }
 
 /// Real StoreKit 2 implementation. Entitlement is derived from
@@ -59,6 +72,11 @@ struct StoreKitPurchaseService: PurchaseService {
     func restore() async throws -> Bool {
         try await AppStore.sync()
         return await isPremium()
+    }
+
+    func premiumDisplayPrice() async -> String? {
+        let products = try? await Product.products(for: [Self.premiumProductID])
+        return products?.first?.displayPrice
     }
 }
 

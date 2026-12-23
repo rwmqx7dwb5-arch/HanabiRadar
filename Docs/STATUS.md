@@ -5,7 +5,8 @@
 
 ## 完了（CI 検証対象）
 - 推定数理コア `HanabiCore`、Capture 純ロジック、検出パイプライン、セッション集約、Python 参照オラクル照合
-- 画面: 測定 / 結果（地図導線つき）/ 地図 / 履歴（書き出し）/ 設定 / 購入 / 診断 / 手動観測地点
+- 画面: ホーム / 使い方ガイド（初回表示）/ 測定（状況別の案内）/ 結果（側面図・地図つき）/ 地図 / 履歴・詳細（書き出し）/ 設定 / 購入（StoreKit の価格表示）/ 診断 / 手動観測地点
+- 権限: 測定開始時にカメラ→マイク→位置情報の順で許可を要求（`PermissionsReading.requestIfNeeded`）
 - 永続化（SwiftData）、エクスポート（CSV/JSON/GeoJSON）、権限拒否モード、広告同意アーキテクチャ
 - 地上高: 国土地理院 標高API（既定）＋キャッシュ。海外フォールバック（Open-Meteo）は既定 OFF
 - 気象: 測定終了時に WeatherKit から観測点気象を取得（失敗時は固定値）、取得時のみ Apple 帰属表示
@@ -14,7 +15,7 @@
 - ローカライズ JA/EN（String Catalog＋`Formatting` の値文字列も言語切替）、Dynamic Type 対応のレイアウト、Reduce Motion 配慮、VoiceOver ラベル（測定画面）
 
 ## 所有者側の作業（Mac / 実機 / アカウント必須）
-1. 実機で検証: カメラ内部行列・姿勢の符号・A/V 同期・マイク設定・30 分連続試験
+1. 実機で検証: 向きの表示（測定画面の「向き・仰角」を既知の方角と照合。変換は `DeviceFrames`・単体テストあり）・カメラ内部行列・A/V 同期・マイク設定・30 分連続試験
 2. WeatherKit capability + entitlement の有効化、実取得の確認
 3. StoreKit 商品登録（App Store Connect）、実購入/復元のサンドボックス確認
 4. 本番の AdMob ID を build setting で上書き、App Store Connect の App Privacy 回答（広告 SDK 結線は実装済み・テスト ID）

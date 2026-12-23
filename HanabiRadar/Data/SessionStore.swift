@@ -11,7 +11,10 @@ final class SessionStore {
     private let context: ModelContext
     private let retentionLimit: Int?
 
-    init(context: ModelContext, retentionLimit: Int? = 3) {
+    /// How many sessions the free tier keeps.
+    nonisolated static let freeRetentionLimit = 3
+
+    init(context: ModelContext, retentionLimit: Int? = SessionStore.freeRetentionLimit) {
         self.context = context
         self.retentionLimit = retentionLimit
     }

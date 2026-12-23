@@ -9,20 +9,19 @@ import HanabiCore
 /// the estimator can still produce absolute positions — with a manual-grade accuracy so the
 /// error bars stay honest.
 struct ManualLocationView: View {
-    var initialCoordinate: CLLocationCoordinate2D
     var onConfirm: (GeodeticCoordinate) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var cameraPosition: MapCameraPosition
     @State private var centerCoordinate: CLLocationCoordinate2D
-    @State private var altitudeText = "0"
+    @State private var altitudeText: String
 
-    init(
-        initialCoordinate: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: 35.681, longitude: 139.767),
-        onConfirm: @escaping (GeodeticCoordinate) -> Void
-    ) {
-        self.initialCoordinate = initialCoordinate
+    /// Reopens on the previously chosen point; the first time it starts at Tokyo Station.
+    init(initialObserver: GeodeticCoordinate? = nil, onConfirm: @escaping (GeodeticCoordinate) -> Void) {
+        let start = initialObserver ?? GeodeticCoordinate(latitude: 35.681, longitude: 139.767)
+        let initialCoordinate = CLLocationCoordinate2D(latitude: start.latitude, longitude: start.longitude)
         self.onConfirm = onConfirm
+        _altitudeText = State(initialValue: String(format: "%.0f", start.altitude))
         let region = MKCoordinateRegion(
             center: initialCoordinate,
             span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
@@ -41,7 +40,8 @@ struct ManualLocationView: View {
                     .ignoresSafeArea(edges: .bottom)
                 Image(systemName: "plus.viewfinder")
                     .font(.system(size: 40, weight: .light))
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(Theme.ember)
+                    .shadow(color: .black, radius: 3)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -55,6 +55,12 @@ struct ManualLocationView: View {
             }
             .accessibilityIdentifier("manual-location-view")
         }
+    }
+
+    /// The typed altitude, or nil when it isn't a number (an empty field counts as sea level).
+    private var altitude: Double? {
+        let text = altitudeText.trimmingCharacters(in: .whitespaces)
+        return text.isEmpty ? 0 : Double(text)
     }
 
     private var controls: some View {
@@ -73,8 +79,13 @@ struct ManualLocationView: View {
                     .frame(width: 90)
                     .accessibilityIdentifier("manual-altitude-field")
             }
+            if altitude == nil {
+                Text("標高は数字で入力してください。")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.rose)
+            }
             Button("この位置を使う") {
-                let altitude = Double(altitudeText) ?? 0
+                guard let altitude else { return }
                 onConfirm(GeodeticCoordinate(
                     latitude: centerCoordinate.latitude,
                     longitude: centerCoordinate.longitude,
@@ -82,7 +93,8 @@ struct ManualLocationView: View {
                 ))
                 dismiss()
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(altitude == nil)
             .accessibilityIdentifier("confirm-manual-location")
         }
         .padding()

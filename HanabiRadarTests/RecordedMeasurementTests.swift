@@ -1,4 +1,6 @@
 import XCTest
+import HanabiCore
+import HanabiCapture
 @testable import HanabiRadar
 
 final class RecordedMeasurementTests: XCTestCase {
@@ -37,6 +39,21 @@ final class RecordedMeasurementTests: XCTestCase {
 
     func testRejectsGarbage() {
         XCTAssertThrowsError(try RecordedMeasurement.decode(Data("nope".utf8)))
+    }
+
+    func testRecordingKeepsTheCameraRotationAndDropsDistantAttitudes() throws {
+        let sample = RecordedMeasurement.syntheticSample()
+        var timeline = sample.timeline()
+        timeline.recordAttitude(.identity, at: CaptureTimestamp(seconds: 500))
+        let recorded = RecordedMeasurement.capture(
+            flashes: sample.flashCandidates(), transients: sample.transientCandidates(),
+            timeline: timeline, intrinsics: sample.cameraIntrinsics(),
+            cameraToDevice: DeviceFrames.backCameraToDevice, temperatureCelsius: 20
+        )
+        let decoded = try RecordedMeasurement.decode(recorded.encoded())
+        XCTAssertEqual(decoded.attitudes.count, 2)
+        XCTAssertEqual(decoded.cameraToDevice, recorded.cameraToDevice)
+        XCTAssertNotNil(decoded.cameraToDevice)
     }
 
     func testLiveCaptureRebuildsTheSameRecording() {

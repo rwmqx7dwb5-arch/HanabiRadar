@@ -16,10 +16,6 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(Formatting.distance(meters: 100, metric: false), "328 ft")
     }
 
-    func testDemoEstimateProducesText() {
-        XCTAssertFalse(DemoEstimate.compute().isEmpty)
-    }
-
     func testDistanceLineShowsInterval() {
         let line = Formatting.distanceLine(median: 1840, low95: 1770, high95: 1910, metric: true, language: .ja)
         XCTAssertEqual(line, "1.84 km（1.77 km–1.91 km）")
@@ -77,6 +73,31 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(Formatting.temperature(celsius: 20, fahrenheit: true), "68°F")
         XCTAssertEqual(Formatting.temperature(celsius: 0, fahrenheit: true), "32°F")
         XCTAssertEqual(Formatting.temperature(celsius: 100, fahrenheit: true), "212°F")
+    }
+
+    func testAzimuthNamesTheNearestDirectionAndWraps() {
+        XCTAssertEqual(Formatting.azimuth(0, language: .ja), "北 0°")
+        XCTAssertEqual(Formatting.azimuth(45, language: .ja), "北東 45°")
+        XCTAssertEqual(Formatting.azimuth(200, language: .ja), "南 200°")
+        XCTAssertEqual(Formatting.azimuth(359.8, language: .ja), "北 0°")
+        XCTAssertEqual(Formatting.azimuth(-90, language: .en), "W 270°")
+    }
+
+    func testSoundDelayComesFromDistanceAndSpeed() {
+        // verticalEstimate uses a 1 s flash-to-bang delay.
+        XCTAssertEqual(Formatting.soundDelay(estimate: verticalEstimate(iterations: 1), language: .ja), "1.0 秒")
+        XCTAssertEqual(Formatting.soundDelay(estimate: verticalEstimate(iterations: 1), language: .en), "1.0 s")
+    }
+
+    func testShareTextIsLabelledEstimateAndOmitsCoordinates() {
+        let sample = DemoEstimate.sample()
+        for language in [Formatting.Language.ja, .en] {
+            let text = Formatting.shareText(
+                estimate: sample.estimate, uncertainty: sample.uncertainty, metric: true, language: language)
+            XCTAssertTrue(text.contains(language == .ja ? "推定" : "estimates"))
+            XCTAssertFalse(text.contains("35.6"), "must not leak the observer's latitude")
+            XCTAssertFalse(text.contains("139.7"), "must not leak the observer's longitude")
+        }
     }
 
     // MARK: English

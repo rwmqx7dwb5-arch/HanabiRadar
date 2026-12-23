@@ -57,7 +57,7 @@ struct PermissionBannerView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.yellow.opacity(0.5)))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("permission-banner")
@@ -77,9 +77,9 @@ struct PermissionBannerView: View {
         case .cameraRequired:
             return "花火を測定するにはカメラを許可してください。"
         case .microphoneDenied:
-            return "マイクがないため距離は測れません。方向のみ記録します。設定でマイクを許可すると距離も測れます。"
+            return "爆発音を検出できないため、距離と位置を推定できません。設定でマイクを許可してください。"
         case .locationDenied:
-            return "現在地がないため緯度・経度は算出できません。距離と方向は測れます。設定で位置情報を許可してください。"
+            return "現在地を取得できません。下のボタンから観測地点を地図で指定するか、設定で位置情報を許可してください。"
         case .motionUnavailable:
             return "端末の姿勢を取得できないため方向を算出できません。"
         }

@@ -10,7 +10,7 @@ import HanabiCapture
 /// coordinator. Everything is released on `stop`.
 @MainActor
 final class MeasurementViewModel: ObservableObject {
-    @Published private(set) var captureState = String(localized: "準備中")
+    @Published private(set) var stage: CaptureStage = .preparing
     @Published private(set) var videoFrames = 0
     @Published private(set) var audioSamples = 0
     /// Peak luminance (0...1) of the most recent video frame, extracted live. A visible
@@ -21,6 +21,13 @@ final class MeasurementViewModel: ObservableObject {
     @Published private(set) var latestAudioEnergy = 0.0
     @Published private(set) var attitudeCount = 0
     @Published private(set) var locationCount = 0
+    /// Where the camera points right now, e.g. "北東 45°" and "30°"; nil without an attitude.
+    @Published private(set) var aim: Aim?
+
+    struct Aim: Equatable {
+        var azimuth: String
+        var elevation: String
+    }
     /// The best measurement mode the current permissions allow (§21); drives the banner.
     @Published private(set) var capability: MeasurementCapability = .full
     /// The live capture session for on-screen preview, or `nil` on the Simulator / mock
@@ -50,7 +57,6 @@ final class MeasurementViewModel: ObservableObject {
     /// True once a manual observer location has been set (location-denied mode, §21).
     @Published private(set) var manualLocationSet = false
 
-    private var backend: UnifiedCaptureBackend?
     private var controller: UnifiedCaptureController?
     private var coordinator: CaptureCoordinator?
     // Streaming detectors + the candidates/intrinsics accumulated for end-of-session
@@ -61,7 +67,18 @@ final class MeasurementViewModel: ObservableObject {
     private var transients: [AudioTransientCandidate] = []
     private var latestIntrinsics: CameraIntrinsics?
     private var latestCaptureTime: CaptureTimestamp?
-    private var manualObserver: GeodeticCoordinate?
+    private(set) var manualObserver: GeodeticCoordinate?
+    /// Live values accumulate here and are published a few times a second; publishing every
+    /// video frame and audio window would re-render the whole screen dozens of times a second.
+    private var telemetry = Telemetry()
+    private var lastTelemetryAt: Double?
+
+    private struct Telemetry {
+        var videoFrames = 0
+        var audioSamples = 0
+        var peakLuminance = 0.0
+        var audioEnergy = 0.0
+    }
     private var sessionStartedAt = Date()
     private let logger: StructuredLogging = AppLogger()
     private let permissions: PermissionsReading
@@ -69,48 +86,89 @@ final class MeasurementViewModel: ObservableObject {
 
     init(
         permissions: PermissionsReading = CaptureFactory.makePermissionsService(),
-        purchaseService: PurchaseService = StoreKitPurchaseService()
+        purchaseService: PurchaseService = PurchaseServices.shared
     ) {
         self.permissions = permissions
         self.purchaseService = purchaseService
     }
 
-    /// Reads current sensor authorization and updates `capability`. Called on appear so a
-    /// denial degrades the mode and shows guidance instead of leaving a dead screen.
-    func assessPermissions() async {
-        capability = await permissions.current().capability
+    /// What the user should do now; drives the guidance panel.
+    var phase: MeasurementPhase {
+        .resolve(
+            stage: stage, capability: capability,
+            flashCount: flashCount, bangCount: pairableBangCount, analyzing: analyzing
+        )
     }
 
+    /// Bangs heard after the first flash; an earlier noise can't belong to any flash.
+    private var pairableBangCount: Int {
+        guard let firstFlash = flashes.first else { return 0 }
+        return transients.filter { firstFlash.onsetTime < $0.onsetTime }.count
+    }
+
+    /// Reads current sensor authorization and updates `capability`. Called when the app returns
+    /// to the foreground, so a change made in Settings is reflected. A changed permission needs
+    /// a restart: the sensors were started for the old one.
+    func assessPermissions() async {
+        // While starting up, answering each prompt also reactivates the app; `bringUp` reads the
+        // final answers itself.
+        guard stage != .preparing, !analyzing, analysis == nil else { return }
+        let current = await permissions.current().capability
+        guard current != capability, stage != .preparing else { return }
+        capability = current
+        retry()
+    }
+
+    /// Asks for any undecided permission, then starts the sensors. Permissions come first:
+    /// location must be decided before Core Motion can deliver a true-north attitude.
     func start() {
+        guard controller == nil else { return }
         resetDetection()
         sessionStartedAt = Date()
+        stage = .preparing
         let coordinator = CaptureFactory.makeMotionLocationCoordinator(logger: logger)
         self.coordinator = coordinator
+        let backend = CaptureFactory.makeUnifiedBackend()
+        let controller = UnifiedCaptureController(backend: backend)
+        self.controller = controller
+        Task { @MainActor [weak self] in
+            await self?.bringUp(controller: controller, backend: backend, coordinator: coordinator)
+        }
+    }
+
+    private func bringUp(
+        controller: UnifiedCaptureController, backend: UnifiedCaptureBackend, coordinator: CaptureCoordinator
+    ) async {
+        await permissions.requestIfNeeded()
+        capability = await permissions.current().capability
+        // The screen may have been left while a prompt was up.
+        guard self.controller === controller else { return }
+
         coordinator.start()
         if AppLaunch.useMockSensors {
             seedMockMotionLocation(coordinator)
         }
         // A manual observer set in a previous appearance survives coordinator recreation.
         ingestManualLocation()
-
-        let backend = CaptureFactory.makeUnifiedBackend()
-        self.backend = backend
-        self.previewSession = (backend as? CameraPreviewSource)?.previewSession
-        let controller = UnifiedCaptureController(backend: backend)
-        self.controller = controller
-        captureState = String(localized: "開始中")
-        Task { @MainActor [weak self] in
-            guard let self, let controller = self.controller else { return }
-            do {
-                try await controller.start { [weak self] event in
-                    Task { @MainActor in self?.handle(event) }
-                }
-                self.captureState = String(localized: "測定可能")
-            } catch {
-                self.captureState = String(localized: "エラー")
-            }
-        }
         refreshMotionLocation()
+
+        guard capability != .unavailable else {
+            stage = .failed
+            return
+        }
+        previewSession = (backend as? CameraPreviewSource)?.previewSession
+        do {
+            try await controller.start { [weak self] event in
+                Task { @MainActor in self?.handle(event) }
+            }
+            if self.controller === controller {
+                stage = .running
+            } else {
+                await controller.stop()
+            }
+        } catch {
+            if self.controller === controller { stage = .failed }
+        }
     }
 
     func stop() {
@@ -118,11 +176,22 @@ final class MeasurementViewModel: ObservableObject {
         coordinator = nil
         let controller = self.controller
         self.controller = nil
-        self.backend = nil
         previewSession = nil
-        captureState = String(localized: "停止")
+        stage = .preparing
         Task { await controller?.stop() }
         refreshMotionLocation()
+    }
+
+    /// Tears the sensors down and starts again after a failure.
+    func retry() {
+        stop()
+        start()
+    }
+
+    /// Forgets what was detected so far and keeps measuring.
+    func restartDetection() {
+        resetDetection()
+        sessionStartedAt = Date()
     }
 
     private func handle(_ event: UnifiedEvent) {
@@ -130,8 +199,8 @@ final class MeasurementViewModel: ObservableObject {
         latestCaptureTime = sample.time
         switch sample.payload {
         case .video(let luminance, let metadata):
-            videoFrames += 1
-            latestPeakLuminance = luminance.peakLuminance
+            telemetry.videoFrames += 1
+            telemetry.peakLuminance = luminance.peakLuminance
             latestIntrinsics = metadata.intrinsics
             if let flash = flashDetector.process(luminance) {
                 flashes.append(flash)
@@ -139,21 +208,32 @@ final class MeasurementViewModel: ObservableObject {
                 flashEventID += 1
             }
         case .audio(let features):
-            audioSamples += 1
-            latestAudioEnergy = features.energy
+            telemetry.audioSamples += 1
+            telemetry.audioEnergy = features.energy
             if let transient = audioDetector.process(features) {
                 transients.append(transient)
                 bangCount = transients.count
                 bangEventID += 1
             }
         }
+        publishTelemetryIfDue(at: sample.time.seconds)
+    }
+
+    private func publishTelemetryIfDue(at seconds: Double) {
+        if let last = lastTelemetryAt, abs(seconds - last) < 0.25 { return }
+        lastTelemetryAt = seconds
+        videoFrames = telemetry.videoFrames
+        audioSamples = telemetry.audioSamples
+        latestPeakLuminance = telemetry.peakLuminance
+        latestAudioEnergy = telemetry.audioEnergy
+        refreshMotionLocation()
     }
 
     /// Pairs the accumulated candidates into sightings and estimates the most confident
     /// burst (§ detection → estimation → result). Presents the result sheet, or raises the
     /// "couldn't detect a burst" alert when nothing pairs.
     func analyze() async {
-        guard let coordinator, let intrinsics = latestIntrinsics else {
+        guard let coordinator, let intrinsics = latestIntrinsics, intrinsics.fx > 0, intrinsics.fy > 0 else {
             analysisError = true
             return
         }
@@ -167,12 +247,14 @@ final class MeasurementViewModel: ObservableObject {
             weather: WeatherConditions(temperatureCelsius: 20),
             horizontalAccuracy: accuracy?.horizontal ?? 10,
             verticalAccuracy: accuracy?.vertical ?? 15,
-            headingAccuracyDegrees: 6,
+            // Without location only magnetic north is available, off by the local declination.
+            headingAccuracyDegrees: capability == .manualLocation ? 15 : 6,
             frameRate: 30
         )
         let result = await SessionAnalyzer().analyze(
             flashes: flashes, transients: transients,
             timeline: coordinator.timeline, intrinsics: intrinsics, conditions: conditions,
+            cameraToDevice: DeviceFrames.backCameraToDevice,
             elevationProvider: ElevationProviderFactory.makeDefault(),
             weatherProvider: AppLaunch.useMockSensors ? nil : WeatherKitProvider()
         )
@@ -181,7 +263,8 @@ final class MeasurementViewModel: ObservableObject {
             recording = RecordingFile(
                 RecordedMeasurement.capture(
                     flashes: flashes, transients: transients, timeline: coordinator.timeline,
-                    intrinsics: intrinsics, temperatureCelsius: conditions.weather.temperatureCelsius,
+                    intrinsics: intrinsics, cameraToDevice: DeviceFrames.backCameraToDevice,
+                    temperatureCelsius: conditions.weather.temperatureCelsius,
                     note: "Live session \(ISO8601DateFormatter().string(from: sessionStartedAt))"
                 ),
                 fileName: "hanabi-radar-recording-\(Int(sessionStartedAt.timeIntervalSince1970)).json"
@@ -191,9 +274,6 @@ final class MeasurementViewModel: ObservableObject {
             analysisError = true
         }
     }
-
-    /// Whether there is anything to analyze (both a flash and a bang were seen).
-    var canAnalyze: Bool { flashCount > 0 && bangCount > 0 }
 
     func dismissResult() {
         analysis = nil
@@ -223,7 +303,7 @@ final class MeasurementViewModel: ObservableObject {
     func save(context: ModelContext) async {
         guard let result = analysis, !saved else { return }
         let premium = await purchaseService.isPremium()
-        let store = SessionStore(context: context, retentionLimit: premium ? nil : 3)
+        let store = SessionStore(context: context, retentionLimit: premium ? nil : SessionStore.freeRetentionLimit)
         let record = MeasurementSessionRecord.from(
             summary: result.summary,
             observer: result.observer,
@@ -253,8 +333,8 @@ final class MeasurementViewModel: ObservableObject {
         latestIntrinsics = nil
         flashCount = 0
         bangCount = 0
-        flashEventID = 0
-        bangEventID = 0
+        telemetry = Telemetry()
+        lastTelemetryAt = nil
         saved = false
     }
 
@@ -271,7 +351,17 @@ final class MeasurementViewModel: ObservableObject {
     }
 
     private func refreshMotionLocation() {
-        attitudeCount = coordinator?.timeline.attitude.count ?? 0
-        locationCount = coordinator?.timeline.location.count ?? 0
+        let attitudes = coordinator?.timeline.attitude.count ?? 0
+        let locations = coordinator?.timeline.location.count ?? 0
+        if attitudeCount != attitudes { attitudeCount = attitudes }
+        if locationCount != locations { locationCount = locations }
+        let newAim = coordinator?.timeline.attitude.newest.map { sample in
+            let angles = DeviceFrames.aim(deviceToENU: sample.value)
+            return Aim(
+                azimuth: Formatting.azimuth(angles.azimuthDegrees),
+                elevation: String(format: "%.0f°", angles.elevationDegrees)
+            )
+        }
+        if aim != newAim { aim = newAim }
     }
 }

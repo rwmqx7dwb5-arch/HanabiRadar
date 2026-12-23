@@ -9,6 +9,13 @@ import HanabiCapture
 /// touch the real iOS authorization APIs (which don't behave in the test host).
 protocol PermissionsReading: Sendable {
     func current() async -> SensorPermissions
+    /// Shows the system prompt for each sensor that has not been decided yet, one at a time,
+    /// and returns once the user has answered them. No-op for fixed permissions.
+    func requestIfNeeded() async
+}
+
+extension PermissionsReading {
+    func requestIfNeeded() async {}
 }
 
 /// Fixed permissions for previews / UI tests. Defaults to everything authorized so the
@@ -39,6 +46,16 @@ struct DevicePermissionsService: PermissionsReading {
         )
     }
 
+    func requestIfNeeded() async {
+        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+            _ = await AVCaptureDevice.requestAccess(for: .video)
+        }
+        if AVAudioApplication.shared.recordPermission == .undetermined {
+            _ = await AVAudioApplication.requestRecordPermission()
+        }
+        await LocationAuthorizer().requestIfNeeded()
+    }
+
     static func mapCamera(_ status: AVAuthorizationStatus) -> PermissionStatus {
         switch status {
         case .authorized: return .authorized
@@ -65,6 +82,32 @@ struct DevicePermissionsService: PermissionsReading {
         case .restricted: return .restricted
         case .notDetermined: return .notDetermined
         @unknown default: return .notDetermined
+        }
+    }
+}
+
+/// Bridges Core Location's delegate-based authorization prompt to async/await. Core Location
+/// never prompts by itself: without this request no fix (and no true-north attitude) arrives.
+@MainActor
+final class LocationAuthorizer: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    func requestIfNeeded() async {
+        guard manager.authorizationStatus == .notDetermined else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            self.continuation = continuation
+            manager.delegate = self
+            manager.requestWhenInUseAuthorization()
+        }
+    }
+
+    /// Also called once with `.notDetermined` when the delegate is set; that one is ignored.
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard manager.authorizationStatus != .notDetermined else { return }
+        Task { @MainActor in
+            self.continuation?.resume()
+            self.continuation = nil
         }
     }
 }

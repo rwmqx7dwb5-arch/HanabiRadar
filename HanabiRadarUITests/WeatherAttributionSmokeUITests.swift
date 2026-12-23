@@ -27,12 +27,9 @@ final class WeatherAttributionSmokeUITests: XCTestCase {
 
         XCTAssertTrue(element(app, "settings-view").waitForExistence(timeout: 10))
 
-        // The weather-data section may sit below the fold on shorter devices; scroll if so.
-        if !element(app, "weather-attribution").waitForExistence(timeout: 3) {
-            app.swipeUp()
-        }
+        // The weather-data section may sit below the fold on shorter devices.
         XCTAssertTrue(
-            element(app, "weather-attribution").waitForExistence(timeout: 5),
+            app.scrollTo("weather-attribution").exists,
             "Settings should show the Apple Weather attribution"
         )
     }

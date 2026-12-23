@@ -19,13 +19,14 @@ public final class CaptureCoordinator: CaptureSink {
 
     public init(
         capacity: Int,
+        attitudeCapacity: Int? = nil,
         camera: CameraCaptureService,
         audio: AudioCaptureService,
         motion: MotionCaptureService,
         location: LocationCaptureService,
         logger: StructuredLogging
     ) {
-        self.timeline = SynchronizedTimeline(capacity: capacity)
+        self.timeline = SynchronizedTimeline(capacity: capacity, attitudeCapacity: attitudeCapacity)
         self.camera = camera
         self.audio = audio
         self.motion = motion

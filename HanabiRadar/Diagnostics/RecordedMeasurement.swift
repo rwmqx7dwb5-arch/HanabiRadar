@@ -12,6 +12,7 @@ struct RecordedMeasurement: Codable, Equatable {
     static let currentVersion = 1
 
     struct Attitude: Codable, Equatable { var t, w, x, y, z: Double }
+    struct Rotation: Codable, Equatable { var w, x, y, z: Double }
     struct Location: Codable, Equatable { var t, latitude, longitude, altitude, horizontalAccuracy, verticalAccuracy: Double }
     struct Flash: Codable, Equatable {
         var onset, peak, centroidX, centroidY, peakLuminance, brightArea, visualConfidence: Double
@@ -27,6 +28,8 @@ struct RecordedMeasurement: Codable, Equatable {
     var note: String?
     var temperatureCelsius = 20.0
     var intrinsics: Intrinsics
+    /// Camera -> device rotation; absent means the attitudes already describe the camera.
+    var cameraToDevice: Rotation?
     var attitudes: [Attitude]
     var locations: [Location]
     var flashes: [Flash]
@@ -115,7 +118,8 @@ struct RecordedMeasurement: Codable, Equatable {
         )
         return await SessionAnalyzer().analyze(
             flashes: flashCandidates(), transients: transientCandidates(),
-            timeline: timeline(), intrinsics: cameraIntrinsics(), conditions: conditions
+            timeline: timeline(), intrinsics: cameraIntrinsics(), conditions: conditions,
+            cameraToDevice: cameraToDevice.map { Quaternion(w: $0.w, x: $0.x, y: $0.y, z: $0.z) } ?? .identity
         )
     }
 
@@ -129,17 +133,25 @@ struct RecordedMeasurement: Codable, Equatable {
         transients: [AudioTransientCandidate],
         timeline: SynchronizedTimeline,
         intrinsics: CameraIntrinsics,
+        cameraToDevice: Quaternion? = nil,
         temperatureCelsius: Double,
         note: String? = nil
     ) -> RecordedMeasurement {
-        RecordedMeasurement(
+        // Only attitudes around a flash matter; a full session holds over 100,000 of them.
+        let allAttitudes = timeline.attitude.orderedItems
+        let nearFlashes = allAttitudes.filter { sample in
+            flashes.contains { abs($0.onsetTime.seconds - sample.time.seconds) <= 0.5 }
+        }
+        let attitudes = nearFlashes.isEmpty ? allAttitudes : nearFlashes
+        return RecordedMeasurement(
             note: note,
             temperatureCelsius: temperatureCelsius,
             intrinsics: Intrinsics(
                 fx: intrinsics.fx, fy: intrinsics.fy, cx: intrinsics.cx, cy: intrinsics.cy,
                 width: intrinsics.width, height: intrinsics.height
             ),
-            attitudes: timeline.attitude.orderedItems.map {
+            cameraToDevice: cameraToDevice.map { Rotation(w: $0.w, x: $0.x, y: $0.y, z: $0.z) },
+            attitudes: attitudes.map {
                 Attitude(t: $0.time.seconds, w: $0.value.w, x: $0.value.x, y: $0.value.y, z: $0.value.z)
             },
             locations: timeline.location.orderedItems.map {

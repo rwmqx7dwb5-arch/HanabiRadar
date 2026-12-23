@@ -22,8 +22,8 @@ final class ResultSmokeUITests: XCTestCase {
 
         XCTAssertTrue(element(app, "root-title").waitForExistence(timeout: 30))
 
-        let goButton = element(app, "go-result")
-        XCTAssertTrue(goButton.waitForExistence(timeout: 10), "Result entry should exist")
+        let goButton = app.scrollTo("go-result")
+        XCTAssertTrue(goButton.exists, "Sample result entry should exist")
         goButton.tap()
 
         XCTAssertTrue(

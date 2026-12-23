@@ -9,8 +9,9 @@ public struct SynchronizedTimeline: Sendable {
     public private(set) var location: TimedRingBuffer<LocationSample>
     public private(set) var heading: TimedRingBuffer<HeadingSample>
 
-    public init(capacity: Int) {
-        self.attitude = TimedRingBuffer(capacity: capacity)
+    /// Attitude arrives about 100 times as often as location, so it can have its own capacity.
+    public init(capacity: Int, attitudeCapacity: Int? = nil) {
+        self.attitude = TimedRingBuffer(capacity: attitudeCapacity ?? capacity)
         self.location = TimedRingBuffer(capacity: capacity)
         self.heading = TimedRingBuffer(capacity: capacity)
     }

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The premium (one-time, non-consumable) purchase screen (§16.5, §19.2). It is bound to a
-/// `PurchaseService` via `PurchaseViewModel`; the actual price comes from StoreKit's own
-/// purchase sheet, so it is never hard-coded (§19.2). No ads appear on this screen.
+/// `PurchaseService` via `PurchaseViewModel`; the price shown is the one StoreKit returns, so
+/// it is never hard-coded (§19.2). No ads appear on this screen.
 struct PurchaseView: View {
     @StateObject private var model: PurchaseViewModel
 
@@ -11,69 +11,82 @@ struct PurchaseView: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                HStack {
-                    Label("プレミアム", systemImage: "sparkles")
-                    Spacer()
-                    Text(statusText).foregroundStyle(.secondary)
+        ScrollView {
+            VStack(spacing: 20) {
+                header
+                VStack(alignment: .leading, spacing: 18) {
+                    feature("rectangle.slash", "広告を非表示")
+                    feature("tray.full", "履歴を無制限に保存")
+                    feature("square.and.arrow.up", "CSV / JSON / GeoJSON エクスポート")
+                    feature("plus.magnifyingglass", "詳細な誤差情報")
                 }
-            }
+                .cardStyle()
 
-            Section("プレミアムでできること") {
-                feature("rectangle.slash", "広告を非表示")
-                feature("tray.full", "履歴を無制限に保存")
-                feature("square.and.arrow.up", "CSV / JSON / GeoJSON エクスポート")
-                feature("plus.magnifyingglass", "詳細な誤差情報")
-            }
+                purchaseControls
 
-            Section {
-                if model.isPremium {
-                    Label("プレミアムをご利用中です。", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(.green)
-                } else {
-                    Button {
-                        Task { await model.buy() }
-                    } label: {
-                        HStack {
-                            Text("プレミアムを購入")
-                            if model.isWorking {
-                                Spacer()
-                                ProgressView()
-                            }
-                        }
-                    }
-                    .disabled(model.isWorking)
-                    .accessibilityIdentifier("buy-premium")
-                }
-
-                Button("購入を復元") {
-                    Task { await model.restore() }
-                }
-                .disabled(model.isWorking)
-                .accessibilityIdentifier("restore-premium")
-            } footer: {
-                if let messageKey {
-                    Text(messageKey)
-                }
-            }
-
-            Section {
-                Text("推定エンジンは無料版と同一です。プレミアムは広告・保存・エクスポート・詳細な誤差情報にのみ影響します。価格は購入時に表示されます。")
+                Text("測定の精度は無料版と同じです。プレミアムは一度の購入で使い続けられ、定期課金はありません。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
+            .padding(20)
         }
+        .background(NightBackground())
         .navigationTitle("プレミアム")
-        .accessibilityIdentifier("purchase-view")
+        .navigationBarTitleDisplayMode(.inline)
         .task { await model.refresh() }
     }
 
-    private var statusText: LocalizedStringKey {
-        switch model.entitlement {
-        case .unknown: return "確認中…"
-        case .free: return "未購入"
-        case .premium: return "購入済み"
+    private var header: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 52, weight: .light))
+                .foregroundStyle(Theme.ember)
+                .accessibilityHidden(true)
+            Text("プレミアムでできること")
+                .font(.title2.bold())
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("purchase-view")
+        }
+        .padding(.top, 12)
+    }
+
+    private var purchaseControls: some View {
+        VStack(spacing: 12) {
+            if model.isPremium {
+                Label("プレミアムをご利用中です。", systemImage: "checkmark.seal.fill")
+                    .font(.headline)
+                    .foregroundStyle(.green)
+            } else {
+                Button {
+                    Task { await model.buy() }
+                } label: {
+                    if model.isWorking {
+                        ProgressView().tint(.white)
+                    } else if let price = model.displayPrice {
+                        Text("プレミアムを購入（\(price)）")
+                    } else {
+                        Text("プレミアムを購入")
+                    }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(model.isWorking)
+                .accessibilityIdentifier("buy-premium")
+            }
+
+            if let messageKey {
+                Text(messageKey)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+            }
+
+            Button("購入を復元") {
+                Task { await model.restore() }
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(model.isWorking)
+            .accessibilityIdentifier("restore-premium")
         }
     }
 
@@ -91,22 +104,16 @@ struct PurchaseView: View {
     }
 
     private func feature(_ symbol: String, _ text: LocalizedStringKey) -> some View {
-        Label(text, systemImage: symbol)
-    }
-}
-
-/// Demo purchase screen backed by an in-memory mock — for the launcher, previews, and UI
-/// smoke tests. No StoreKit, no real transactions.
-struct DemoPurchaseScreen: View {
-    private let service: PurchaseService = MockPurchaseService(premium: false)
-
-    var body: some View {
-        PurchaseView(service: service)
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(Theme.ember)
+        }
     }
 }
 
 #Preview {
     NavigationStack {
-        DemoPurchaseScreen()
+        PurchaseView(service: MockPurchaseService(premium: false))
     }
 }

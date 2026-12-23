@@ -49,6 +49,7 @@ struct DiagnosticsView: View {
                 }
             }
         }
+        .nightList()
         .navigationTitle("診断")
         .accessibilityIdentifier("diagnostics-view")
         .task(id: runCount) {

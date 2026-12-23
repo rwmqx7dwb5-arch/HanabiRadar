@@ -20,6 +20,8 @@ final class PurchaseViewModel: ObservableObject {
     @Published private(set) var entitlement: Entitlement = .unknown
     @Published private(set) var isWorking = false
     @Published private(set) var message: Message?
+    /// The store's localized price; nil until loaded (or when the store is unreachable).
+    @Published private(set) var displayPrice: String?
 
     private let service: PurchaseService
 
@@ -32,6 +34,9 @@ final class PurchaseViewModel: ObservableObject {
     /// Reads the current entitlement from the store (never a cached bool, §29).
     func refresh() async {
         entitlement = await service.isPremium() ? .premium : .free
+        if entitlement == .free, displayPrice == nil {
+            displayPrice = await service.premiumDisplayPrice()
+        }
     }
 
     func buy() async {

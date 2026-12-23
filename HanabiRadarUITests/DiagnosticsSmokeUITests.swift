@@ -20,9 +20,10 @@ final class DiagnosticsSmokeUITests: XCTestCase {
 
         XCTAssertTrue(element(app, "root-title").waitForExistence(timeout: 30))
 
-        let entry = element(app, "go-diagnostics")
-        XCTAssertTrue(entry.waitForExistence(timeout: 10), "diagnostics entry should be visible in test builds")
-        if !entry.isHittable { app.swipeUp() }   // reach it if it's below the fold
+        element(app, "go-settings").tap()
+        XCTAssertTrue(element(app, "settings-view").waitForExistence(timeout: 10))
+        let entry = app.scrollTo("go-diagnostics")
+        XCTAssertTrue(entry.exists, "diagnostics entry should be offered in test builds")
         entry.tap()
 
         XCTAssertTrue(element(app, "diagnostics-view").waitForExistence(timeout: 10))

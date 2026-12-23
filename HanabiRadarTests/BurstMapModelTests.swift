@@ -34,6 +34,27 @@ final class BurstMapModelTests: XCTestCase {
         XCTAssertEqual(model.circleCenterLatitude, estimate.burst.latitude, accuracy: 1e-9)
     }
 
+    func testRegionContainsTheWholeUncertaintyCircle() {
+        let observer = GeodeticCoordinate(latitude: 35, longitude: 139, altitude: 0)
+        let estimate = BurstSolver().estimate(
+            observer: observer, enuRay: Vector3(0, 1, 1), deltaT: 3, effectiveSoundSpeed: 340, iterations: 0
+        )
+        let unc = uncertainty(centerLat: 35, centerLon: 139, semiMajor: 5000)
+        let model = BurstMapModel.build(observer: observer, estimate: estimate, uncertainty: unc)
+
+        XCTAssertGreaterThan(model.region.span.latitudeDelta, 2 * 5000 / 111_320)
+        XCTAssertTrue(model.isAreaOnly, "a 5 km radius must not be shown as a point")
+    }
+
+    func testTightEstimateIsShownAsAPoint() {
+        let observer = GeodeticCoordinate(latitude: 35, longitude: 139, altitude: 0)
+        let estimate = BurstSolver().estimate(
+            observer: observer, enuRay: Vector3(0, 1, 1), deltaT: 3, effectiveSoundSpeed: 340, iterations: 0
+        )
+        let unc = uncertainty(centerLat: 35, centerLon: 139, semiMajor: 40)
+        XCTAssertFalse(BurstMapModel.build(observer: observer, estimate: estimate, uncertainty: unc).isAreaOnly)
+    }
+
     func testRegionHasMinimumSpanAndSaneCenter() {
         // A near-vertical burst places all points at ~the observer, so the span must fall
         // back to the minimum rather than collapse to zero.
