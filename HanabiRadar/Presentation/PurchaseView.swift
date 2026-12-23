@@ -34,6 +34,7 @@ struct PurchaseView: View {
         .background(NightBackground())
         .navigationTitle("プレミアム")
         .navigationBarTitleDisplayMode(.inline)
+        .focusedScreen()
         .task { await model.refresh() }
     }
 

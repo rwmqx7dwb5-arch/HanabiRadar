@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import MapKit
 import HanabiCore
 
 /// Lists saved measurement sessions (§16.4). Thin: it renders passed-in records and
@@ -12,18 +13,19 @@ struct HistoryView: View {
     var isPremium = true
     var purchaseService: PurchaseService = PurchaseServices.shared
     var onDelete: ((MeasurementSessionRecord) -> Void)?
+    /// Starts a measurement; offered while there is nothing to list yet.
+    var onMeasure: ((MeasuringSession) -> Void)?
 
+    @State private var showsMap = false
     @State private var renaming: MeasurementSessionRecord?
     @State private var showsRename = false
 
     var body: some View {
         Group {
             if sessions.isEmpty {
-                ContentUnavailableView(
-                    "履歴はまだありません",
-                    systemImage: "sparkles",
-                    description: Text("花火を測定すると、ここにセッションが保存されます。")
-                )
+                emptyState
+            } else if showsMap {
+                HistoryMap(sessions: sessions, metric: metric)
             } else {
                 List {
                     if sessions.count > 1 {
@@ -51,8 +53,17 @@ struct HistoryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .nightList()
         .navigationTitle("履歴")
+        .navigationBarTitleDisplayMode(showsMap ? .inline : .automatic)
         .toolbar {
             if sessions.isEmpty == false {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showsMap.toggle()
+                    } label: {
+                        Label(showsMap ? "一覧" : "地図", systemImage: showsMap ? "list.bullet" : "map")
+                    }
+                    .accessibilityIdentifier("history-map-toggle")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     if isPremium {
                         SessionExportMenu(sessions: sessions)
@@ -69,6 +80,27 @@ struct HistoryView: View {
         }
         .sessionNameAlert(isPresented: $showsRename, session: renaming)
         .accessibilityIdentifier("history-view")
+    }
+
+    private var emptyState: some View {
+        ContentUnavailableView {
+            Label("履歴はまだありません", systemImage: "sparkles")
+        } description: {
+            Text("花火を測定すると、ここにセッションが保存されます。")
+        } actions: {
+            if let onMeasure {
+                VStack(spacing: 12) {
+                    Button("測定をはじめる") { onMeasure(.real) }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .accessibilityIdentifier("history-measure")
+                    Button("練習してみる") { onMeasure(.practice) }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .accessibilityIdentifier("history-practice")
+                }
+                .frame(maxWidth: 300)
+                .padding(.top, 8)
+            }
+        }
     }
 
     private func row(_ session: MeasurementSessionRecord) -> some View {
@@ -125,10 +157,12 @@ private struct HistoryTotals: View {
 
     var body: some View {
         let distances = sessions.compactMap(\.representativeDistanceMeters)
-        HStack(alignment: .top) {
+        let heights = sessions.flatMap(\.bursts).map(\.heightMeters)
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
             total("花火の合計", String(localized: "\(sessions.map(\.usedBurstCount).reduce(0, +)) 発"))
             total("最も近い", length(distances.min()))
             total("最も遠い", length(distances.max()))
+            total("最も高い", length(heights.max()))
         }
         .padding(.vertical, 6)
     }
@@ -136,7 +170,7 @@ private struct HistoryTotals: View {
     private func total(_ label: LocalizedStringKey, _ value: String) -> some View {
         VStack(spacing: 4) {
             Text(verbatim: value)
-                .font(.headline.monospacedDigit())
+                .font(.system(.title2, design: .rounded).weight(.semibold))
                 .foregroundStyle(Theme.ember)
             Text(label)
                 .font(.footnote)
@@ -152,16 +186,60 @@ private struct HistoryTotals: View {
     }
 }
 
+/// Where the saved sessions were measured. Choosing a place shows its session below the map.
+private struct HistoryMap: View {
+    let sessions: [MeasurementSessionRecord]
+    let metric: Bool
+
+    @State private var selection: UUID?
+
+    var body: some View {
+        Map(selection: $selection) {
+            ForEach(sessions, id: \.id) { session in
+                Marker(
+                    title(session), systemImage: "sparkles",
+                    coordinate: CLLocationCoordinate2D(latitude: session.latitude, longitude: session.longitude)
+                )
+                .tint(Color.orange)
+                .tag(session.id)
+            }
+        }
+        .accessibilityIdentifier("history-map")
+        .safeAreaInset(edge: .bottom) {
+            if let chosen = sessions.first(where: { $0.id == selection }) {
+                NavigationLink {
+                    SessionDetailView(session: chosen, metric: metric)
+                } label: {
+                    SessionRow(session: chosen, metric: metric)
+                        .cardStyle()
+                }
+                .buttonStyle(.plain)
+                .padding(12)
+                .accessibilityIdentifier("history-map-session")
+            }
+        }
+        // The newest one, so the map never opens without saying what it shows.
+        .onAppear { if selection == nil { selection = sessions.first?.id } }
+    }
+
+    private func title(_ session: MeasurementSessionRecord) -> String {
+        session.title ?? session.startedAt.formatted(.dateTime.month().day())
+    }
+}
+
 /// One session in a list: when, how far, how many.
 struct SessionRow: View {
     let session: MeasurementSessionRecord
     let metric: Bool
+    var showsThumbnail = true
 
     var body: some View {
         HStack(spacing: 14) {
-            thumbnail
-                .frame(width: 48, height: 48)
-                .accessibilityHidden(true)
+            if showsThumbnail {
+                thumbnail
+                    .frame(width: 48, height: 48)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 if let title = session.title {
                     Text(verbatim: title)
@@ -204,7 +282,7 @@ struct SessionRow: View {
                 .font(.title3)
                 .foregroundStyle(Theme.ember)
         } else {
-            RadarPlot(bursts: bursts, metric: metric, showsLabels: false)
+            RadarThumbnail(bursts: bursts, metric: metric)
         }
     }
 }
@@ -213,19 +291,27 @@ struct SessionRow: View {
 /// as sessions are saved or deleted; deletions go straight through the model context (the
 /// free-tier retention limit is enforced by `SessionStore` at save time).
 struct HistoryScreen: View {
+    private let onMeasure: (MeasuringSession) -> Void
     @Environment(\.modelContext) private var context
     @Query(sort: \MeasurementSessionRecord.startedAt, order: .reverse)
     private var sessions: [MeasurementSessionRecord]
     @AppStorage("unit.distanceMetric") private var metric = true
     @State private var isPremium = false
 
+    /// Explicit: the `@Query` macro's private storage can make the memberwise init private.
+    init(onMeasure: @escaping (MeasuringSession) -> Void) {
+        self.onMeasure = onMeasure
+    }
+
     var body: some View {
         HistoryView(
-            sessions: sessions, metric: metric, isPremium: isPremium
-        ) { record in
-            context.delete(record)
-            try? context.save()
-        }
+            sessions: sessions, metric: metric, isPremium: isPremium,
+            onDelete: { record in
+                context.delete(record)
+                try? context.save()
+            },
+            onMeasure: onMeasure
+        )
         .task { isPremium = await PurchaseServices.shared.isPremium() }
     }
 }

@@ -31,6 +31,7 @@ struct SessionDetailView: View {
             .padding()
         }
         .background(NightBackground())
+        .focusedScreen()
         .navigationTitle(session.title.map { Text(verbatim: $0) } ?? dateText)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -94,15 +95,9 @@ struct SessionDetailView: View {
 
     @ViewBuilder
     private func burstCards(_ bursts: [BurstSummary], selected: BurstSummary) -> some View {
-        BurstFigures(summary: selected, metric: metric)
-        if bursts.count > 1 {
-            BurstStrip(bursts: bursts, metric: metric, selectedID: selected.id) { id in
-                withAnimation(.snappy) { selectedID = id }
-            }
-            .padding(.horizontal, -16)      // scrolls from edge to edge
+        BurstStory(bursts: bursts, selected: selected, metric: metric, allowsHaptics: true) { id in
+            withAnimation(.snappy) { selectedID = id }
         }
-        BurstPlots(bursts: bursts, selectedID: selected.id, metric: metric, allowsHaptics: true)
-            .cardStyle()
         BurstMapCard(model: BurstMapModel.build(
             observer: GeodeticCoordinate(latitude: session.latitude, longitude: session.longitude), summary: selected
         ))

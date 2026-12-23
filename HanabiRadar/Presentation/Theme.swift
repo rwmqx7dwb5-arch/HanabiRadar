@@ -13,6 +13,8 @@ enum Theme {
     static let ink = Color(red: 0.11, green: 0.07, blue: 0.02)
 
     static let ember = Color(red: 1.00, green: 0.75, blue: 0.35)
+    /// The lit upper edge of the main action.
+    static let emberBright = Color(red: 1.00, green: 0.84, blue: 0.52)
     static let rose = Color(red: 1.00, green: 0.45, blue: 0.50)
     static let sky = Color(red: 0.50, green: 0.78, blue: 1.00)
 
@@ -87,14 +89,17 @@ struct PrimaryButtonStyle: ButtonStyle {
                 .padding(.horizontal, 20)
                 .frame(maxWidth: .infinity)
                 .background { fill }
-                .opacity(configuration.isPressed ? 0.8 : 1)
+                .opacity(configuration.isPressed ? 0.85 : 1)
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
                 .contentShape(Capsule())
         }
 
         @ViewBuilder
         private var fill: some View {
             if isEnabled {
-                Capsule().fill(Theme.ember)
+                Capsule().fill(LinearGradient(
+                    colors: [Theme.emberBright, Theme.ember], startPoint: .top, endPoint: .bottom
+                ))
             } else {
                 Capsule().fill(Color.white.opacity(0.15))
             }
@@ -151,28 +156,6 @@ struct ValueRow: View {
     }
 }
 
-/// A small figure with its name above it, e.g. "Height / 618 m".
-struct MetricTile: View {
-    let label: LocalizedStringKey
-    let value: String
-
-    init(_ label: LocalizedStringKey, _ value: String) {
-        self.label = label
-        self.value = value
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Text(verbatim: value)
-                .font(.title3.weight(.semibold))
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// A supporting action next to a primary one.
 struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -197,6 +180,11 @@ extension View {
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.cornerRadius).strokeBorder(Theme.cardStroke)
             )
+    }
+
+    /// A screen of its own subject: the floating tab bar would only cover its content.
+    func focusedScreen() -> some View {
+        toolbar(.hidden, for: .tabBar)
     }
 
     /// Puts a `List` on the night backdrop instead of the system grouped background.

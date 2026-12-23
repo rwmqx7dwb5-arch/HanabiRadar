@@ -1,6 +1,61 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "立体" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "3D" } }
+      }
+    },
+    "見上げる角度 %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ above the horizon" } }
+      }
+    },
+    "光はほぼ同時に届きます" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Light arrives almost at once" } }
+      }
+    },
+    "真下まで歩くと" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Walk to below it" } }
+      }
+    },
+    "約 %lld 分" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "About %lld min" } }
+      }
+    },
+    "直線で %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ in a straight line" } }
+      }
+    },
+    "一覧" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "List" } }
+      }
+    },
+    "最も高い" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Highest" } }
+      }
+    },
+    "ご利用中です" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Active" } }
+      }
+    },
+    "広告なし・履歴は無制限・データの書き出し" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No ads, unlimited history, data export" } }
+      }
+    },
+    "画面を暗くする" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dim the screen" } }
+      }
+    },
     "%@ – %@ の間（95％の確率）" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Between %1$@ and %2$@ (95% likely)" } }
@@ -114,11 +169,6 @@
     "これは練習です。実際の測定結果ではありません。" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "This is practice, not a real measurement." } }
-      }
-    },
-    "まっすぐ歩くと約 %lld 分" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "About %lld min on foot in a straight line" } }
       }
     },
     "まもなく花火が上がります" : {

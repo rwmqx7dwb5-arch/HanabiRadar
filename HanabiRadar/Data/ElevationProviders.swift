@@ -143,13 +143,9 @@ final class CachingElevationProvider: ElevationProviding, @unchecked Sendable {
 
     func elevation(at coordinate: GeodeticCoordinate) async throws -> ElevationSample? {
         let k = key(coordinate)
-        lock.lock()
-        if let hit = cache[k] { lock.unlock(); return hit }
-        lock.unlock()
+        if let hit = lock.withLock({ cache[k] }) { return hit }
         let value = try await base.elevation(at: coordinate)
-        lock.lock()
-        cache[k] = .some(value)
-        lock.unlock()
+        lock.withLock { cache[k] = .some(value) }
         return value
     }
 }

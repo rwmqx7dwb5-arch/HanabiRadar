@@ -43,22 +43,15 @@ struct ResultView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                BurstFigures(summary: selected.summary, metric: metric) {
+                BurstStory(
+                    bursts: result.bursts.map(\.summary), selected: selected.summary, metric: metric,
+                    allowsHaptics: allowsHaptics,
+                    onSelect: { id in withAnimation(.snappy) { selectedID = id } }
+                ) {
                     if onExclude != nil, result.bursts.count > 1 {
                         excludeButton
                     }
                 }
-                if result.bursts.count > 1 {
-                    BurstStrip(bursts: result.bursts.map(\.summary), metric: metric, selectedID: selected.id) { id in
-                        withAnimation(.snappy) { selectedID = id }
-                    }
-                    .padding(.horizontal, -16)      // scrolls from edge to edge
-                }
-                BurstPlots(
-                    bursts: result.bursts.map(\.summary), selectedID: selected.id, metric: metric,
-                    allowsHaptics: allowsHaptics
-                )
-                .cardStyle()
                 BurstMapCard(model: mapModel)
                     .id(selected.flashSeconds)
                 if report.confidenceCategory != .high {
@@ -86,12 +79,14 @@ struct ResultView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
-                    .padding(8)
-                    .frame(maxWidth: .infinity)
-                    // Only behind the text: by default it would also fill the bar above.
-                    .background(Theme.ember, ignoresSafeAreaEdges: [])
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(Theme.ember, in: RoundedRectangle(cornerRadius: 16))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
             }
         }
+        .focusedScreen()
         .navigationTitle("結果")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

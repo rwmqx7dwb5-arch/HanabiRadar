@@ -57,34 +57,34 @@ enum HeadingScale {
     }
 }
 
-/// A sliding compass strip, like a viewfinder's, with the elevation angle next to it.
+/// One slim line: the compass direction, a sliding strip like a viewfinder's, and the angle above
+/// the horizon.
 struct HeadingTape: View {
     @ObservedObject var model: AimModel
 
     var body: some View {
         if let aim = model.aim {
-            VStack(spacing: 4) {
+            HStack(spacing: 10) {
+                Text(verbatim: Formatting.azimuth(aim.azimuthDegrees))
+                    .frame(minWidth: 72, alignment: .leading)
                 strip(aim)
-                    .frame(height: 40)
-                HStack(spacing: 14) {
-                    Label {
-                        Text(verbatim: Formatting.azimuth(aim.azimuthDegrees))
-                    } icon: {
-                        Image(systemName: "location.north.line.fill")
-                    }
-                    Label {
-                        Text("仰角 \(String(format: "%.0f°", aim.elevationDegrees))")
-                    } icon: {
-                        Image(systemName: "angle")
-                    }
+                    .frame(height: 26)
+                Label {
+                    Text(verbatim: String(format: "%.0f°", aim.elevationDegrees))
+                } icon: {
+                    Image(systemName: "angle")
                 }
-                .font(.footnote.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.white)
+                .labelStyle(.titleAndIcon)
+                .frame(minWidth: 56, alignment: .trailing)
+                .accessibilityLabel(Text("仰角 \(String(format: "%.0f°", aim.elevationDegrees))"))
             }
+            .font(.footnote.weight(.semibold).monospacedDigit())
+            .foregroundStyle(.white)
+            .lineLimit(1)
             .padding(.vertical, 8)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 14)
             .frame(maxWidth: 520)
-            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 18))
+            .background(.black.opacity(0.5), in: Capsule())
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("aim-readout")
         }
@@ -101,18 +101,18 @@ struct HeadingTape: View {
                 let fade = max(1 - abs(mark.position) * 2.4, 0)
                 var tick = Path()
                 tick.move(to: CGPoint(x: x, y: height))
-                tick.addLine(to: CGPoint(x: x, y: height - (isNamed ? 11 : 6)))
+                tick.addLine(to: CGPoint(x: x, y: height - (isNamed ? 8 : 5)))
                 context.stroke(tick, with: .color(.white.opacity(0.75 * fade)), lineWidth: isNamed ? 2 : 1)
                 if isNamed {
                     context.draw(
                         Text(verbatim: Formatting.compassName(Double(mark.degrees)))
-                            .font(.footnote.bold()).foregroundStyle(.white.opacity(fade)),
-                        at: CGPoint(x: x, y: height - 28)
+                            .font(.caption2.bold()).foregroundStyle(.white.opacity(fade)),
+                        at: CGPoint(x: x, y: height - 17)
                     )
                 }
             }
             var pointer = Path()
-            pointer.move(to: CGPoint(x: width / 2, y: height - 14))
+            pointer.move(to: CGPoint(x: width / 2, y: height - 9))
             pointer.addLine(to: CGPoint(x: width / 2, y: height))
             context.stroke(pointer, with: .color(Theme.ember), style: StrokeStyle(lineWidth: 3, lineCap: .round))
         }
