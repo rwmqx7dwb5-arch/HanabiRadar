@@ -15,7 +15,7 @@
 - ローカライズ JA/EN（String Catalog＋`Formatting` の値文字列も言語切替）、Dynamic Type 対応のレイアウト、Reduce Motion 配慮、VoiceOver ラベル（測定画面）
 
 ## 所有者側の作業（Mac / 実機 / アカウント必須）
-1. 実機で検証: 向きの表示（測定画面の「向き・仰角」を既知の方角と照合。変換は `DeviceFrames`・単体テストあり）・カメラ内部行列・A/V 同期・マイク設定・30 分連続試験
+1. 実機で検証: 実際の花火での距離・位置（画面中央の方位・仰角は TestFlight 1.0 ビルド 2 で確認済み）・カメラ内部行列・A/V 同期・マイク設定・30 分連続試験
 2. WeatherKit capability + entitlement の有効化、実取得の確認
 3. StoreKit 商品登録（App Store Connect）、実購入/復元のサンドボックス確認
 4. 本番の AdMob ID を build setting で上書き、App Store Connect の App Privacy 回答（広告 SDK 結線は実装済み・テスト ID）
