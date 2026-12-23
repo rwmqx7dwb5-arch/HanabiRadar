@@ -9,6 +9,8 @@ enum Theme {
     static let nightBottom = Color(red: 0.06, green: 0.10, blue: 0.20)
     /// The last light over the horizon, as on the app icon.
     static let dusk = Color(red: 0.80, green: 0.30, blue: 0.62)
+    /// The backdrop as it looks near the bottom edge, for bars that cover it.
+    static let horizon = Color(red: 0.13, green: 0.10, blue: 0.24)
     /// Text on top of the bright primary button.
     static let ink = Color(red: 0.11, green: 0.07, blue: 0.02)
 

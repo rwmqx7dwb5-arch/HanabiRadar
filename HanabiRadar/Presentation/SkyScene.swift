@@ -210,9 +210,15 @@ struct SkyScene: View, Animatable {
             )
         }
         guard showsCompass else { return }
+        let feet = projection.point(user)
+        let figure = CGRect(x: Double(feet.x) - 16, y: Double(feet.y) - 42, width: 32, height: 54)
         for (index, name) in Formatting.cardinalNames().enumerated() {
             let azimuth = Double(index) * .pi / 2
-            let point = projection.point(.init(east: sin(azimuth) * spacing, north: cos(azimuth) * spacing))
+            func onRing(_ ring: Double) -> CGPoint {
+                projection.point(.init(east: sin(azimuth) * spacing * ring, north: cos(azimuth) * spacing * ring))
+            }
+            // One ring further out where the user's figure stands in the way.
+            let point = figure.contains(onRing(1)) ? onRing(2) : onRing(1)
             guard bounds.contains(point) else { continue }
             context.draw(
                 Text(verbatim: name).font(.caption.bold())
@@ -405,7 +411,7 @@ struct SkySceneExplorer: View {
                     .onTapGesture { location in select(near: location, in: geometry.size) }
                     .simultaneousGesture(turning)
             }
-            .frame(height: 300)
+            .frame(height: 264)
             HStack(spacing: 10) {
                 Picker("見る向き", selection: $viewpoint) {
                     Text("立体").tag(SceneViewpoint?.some(.overview))

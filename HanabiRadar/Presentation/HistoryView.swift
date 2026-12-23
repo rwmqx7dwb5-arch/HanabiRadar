@@ -79,6 +79,8 @@ struct HistoryView: View {
             }
         }
         .sessionNameAlert(isPresented: $showsRename, session: renaming)
+        // A container of its own; otherwise its identifier would replace those of everything inside.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("history-view")
     }
 

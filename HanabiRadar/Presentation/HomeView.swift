@@ -65,7 +65,7 @@ struct HomeView: View {
         .padding(.top, 20)
         .padding(.bottom, 12)
         .background {
-            LinearGradient(colors: [Theme.nightBottom.opacity(0), Theme.nightBottom], startPoint: .top, endPoint: .center)
+            LinearGradient(colors: [Theme.horizon.opacity(0), Theme.horizon], startPoint: .top, endPoint: .center)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
         }

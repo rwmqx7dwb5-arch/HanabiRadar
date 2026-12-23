@@ -190,8 +190,10 @@ final class MeasurementFlowUITests: XCTestCase {
         snapshot("02-sample-replay")
         app.byID("replay-sound").tap()
         app.buttons["上から"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)       // the scene turns
         snapshot("02-sample-above")
         app.buttons["横から"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
         snapshot("02-sample-side")
         _ = app.scrollTo("result-map-link")
         snapshot("02-sample-facts")
