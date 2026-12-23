@@ -10,6 +10,7 @@ jobs:
   ios-build-test:
     name: Build & test app (${{ matrix.suite }})
     runs-on: macos-26
+    timeout-minutes: 30
     # Independent parts of one test suite, run side by side. Together they cover every test.
     strategy:
       fail-fast: false
@@ -55,7 +56,12 @@ jobs:
           fi
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           echo "Using simulator UDID: $UDID"
+      # A simulator still booting can fail to launch the app and leave xcodebuild hanging.
+      - name: Boot the simulator and wait until it is ready
+        timeout-minutes: 8
+        run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
       - name: Test (iOS Simulator, unsigned)
+        timeout-minutes: 18
         run: |
           set -o pipefail
           xcodebuild test \
@@ -63,6 +69,8 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -resultBundlePath build/Tests.xcresult \
             ${{ matrix.tests }} \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 240 \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
       - name: Export screenshots
