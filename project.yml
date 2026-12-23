@@ -52,7 +52,7 @@ targets:
         ADMOB_INTERSTITIAL_UNIT_ID: ca-app-pub-3940256099942544/4411468910
         PRODUCT_BUNDLE_IDENTIFIER: app.hanabiradar
         PRODUCT_NAME: HanabiRadar
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: "NO"
         INFOPLIST_FILE: HanabiRadar/App/Info.plist
