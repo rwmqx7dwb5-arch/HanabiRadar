@@ -47,9 +47,8 @@ archive() {
 
 upload() {
   : "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}" "${ASC_KEY_CONTENT:?}"
-  local work
   work="$(mktemp -d)"
-  trap 'rm -rf "$work"' EXIT
+  trap 'rm -rf "${work:-}"' EXIT
   printf '%s' "$ASC_KEY_CONTENT" | base64 --decode > "$work/AuthKey.p8"
 
   cat > "$work/ExportOptions.plist" <<PLIST
