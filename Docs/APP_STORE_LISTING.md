@@ -48,7 +48,8 @@ iPhone を花火へ向けて待つだけ。画面内の発光を検出し、数�
 「打ち上げ区域」として提示します。気象は音速補正のために現在条件を取得し、取得時刻と提供元（Apple Weather）を
 併記します。
 
-計算はすべて端末内で行います。生の映像・音声・正確な位置を外部のサーバーへ送信しません。
+推定計算は端末内で行います。生の映像・音声は外部へ送信しません。天気と標高の取得には座標を使い、
+無料版には広告があります。
 測量・警備・軍事・捜査・災害対応などの専門用途を目的としないエンターテインメントアプリです。
 
 無料で基本測定のすべてを利用できます。買い切りのプレミアムで、広告非表示・履歴無制限・
@@ -75,8 +76,8 @@ confirmed fact. A single iPhone cannot pin down the exact mortar position, so th
 presented as an estimated area from multiple bursts. Weather is fetched for sound-speed correction
 and shown with its timestamp and source (Apple Weather).
 
-All calculations run on device. Raw video, raw audio, and precise location are never sent to a
-server. It is a consumer entertainment app — not a surveying, security, or surveillance tool.
+All estimation runs on device. Raw video and audio are never uploaded. Coordinates are used to
+fetch weather and ground elevation, and the free version shows ads. It is a consumer entertainment app — not a surveying, security, or surveillance tool.
 
 Everything needed to measure is free. An optional one-time Premium removes ads and adds unlimited
 history, CSV/JSON/GeoJSON export, and detailed uncertainty. The estimation engine is identical to
@@ -94,16 +95,8 @@ the free version.
 
 ## 6. App Privacy（プライバシー栄養ラベル・回答下書き）
 
-> 実挙動に一致させること。**現状 v1.0（サードパーティ広告 SDK 未結線）では、開発者が受け取る
-> データはなく「Data Not Collected」が妥当**。広告 SDK を実際に結線したら本回答を必ず更新する。
-
-- **Data Not Collected（現状）**: アカウント・独自サーバーが無く、映像/音声/位置/モーションは
-  端末内の推定にのみ使用し、開発者のサーバーへ送信しない。
-- **WeatherKit**: 音速補正のため座標を Apple の気象サービスへ問い合わせる。これは Apple の
-  プライバシーポリシー下で処理され、開発者は位置を受領しない。
-- **Tracking（ATT）**: なし。実際に追跡を行う場合にのみ ATT を要求する。
-- **広告を有効化した場合（将来）**: 広告 SDK の収集データ種別（概ね「Identifiers」「Usage Data」等）と
-  トラッキング有無を SDK のプライバシーマニフェストで確認し、本ラベルと `PrivacyInfo.xcprivacy` を更新する。
+回答内容は [PRIVACY.md](PRIVACY.md) の「App Privacy 回答」に一本化する（広告 SDK があるため
+「データを収集しない」は選べない）。
 
 Privacy Manifest（`HanabiRadar/App/PrivacyInfo.xcprivacy`）で宣言済みの Required-Reason API:
 UserDefaults（`CA92.1`・単位設定の保存）、System Boot Time（`35F9.1`・`systemUptime` による測定時刻軸）。
