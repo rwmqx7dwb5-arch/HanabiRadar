@@ -46,7 +46,7 @@ targets:
         product: GoogleMobileAds
     settings:
       base:
-        # Google's official TEST ids. Release builds MUST override both (xcconfig / fastlane
+        # Google's official TEST ids. Release builds MUST override both (GitHub secrets
         # `ADMOB_APP_ID=... ADMOB_INTERSTITIAL_UNIT_ID=...`); never commit production ids (§29).
         ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
         ADMOB_INTERSTITIAL_UNIT_ID: ca-app-pub-3940256099942544/4411468910

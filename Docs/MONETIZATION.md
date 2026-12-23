@@ -60,7 +60,7 @@
   セッション終了（結果画面の「完了」）で `AdPolicy`（120 秒上限）＋同意ゲートを満たす場合のみ表示。プレミアムは同意要求も SDK 初期化もしない。
   UI テスト／`-mock-sensors` は常に無効。
 - **ID**: `ADMOB_APP_ID` / `ADMOB_INTERSTITIAL_UNIT_ID`（`project.yml` の build setting → Info.plist）。**既定は Google 公式のテスト ID**。
-  リリースでは xcconfig / fastlane で本番 ID に上書きすること（リポジトリに本番 ID を置かない・§29）。
+  リリースでは GitHub secrets で本番 ID に上書きすること（リポジトリに本番 ID を置かない・§29）。
 - **プライバシー**: Info.plist に `NSUserTrackingUsageDescription`（JA/EN）と `SKAdNetworkItems`（Google 公式サンプルの全 ID）、
   `PrivacyInfo.xcprivacy` を tracking=true／広告識別子の収集宣言に更新。設定画面に UMP の「広告のプライバシー設定」（必要地域のみ）。
 - **要確認（実機・アカウント）**: 本番 ID での配信、App Store Connect の App Privacy 回答（デバイス ID／広告データ、トラッキング）、EEA での同意フロー。

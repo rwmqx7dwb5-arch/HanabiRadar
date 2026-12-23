@@ -9,7 +9,7 @@ on:
 jobs:
   ios-build-test:
     name: Build & test app (iOS Simulator, unsigned)
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       # Pin to a commit SHA before release for supply-chain hardening.
       - uses: actions/checkout@v4
@@ -51,3 +51,15 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
+
+  release-archive:
+    name: Release archive (device, no secrets)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Archive as the TestFlight workflow does
+        run: bash scripts/testflight.sh archive
