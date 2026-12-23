@@ -27,6 +27,8 @@ final class MeasurementSessionRecord {
     /// The session's bursts as JSON. Optional so records saved before it existed still load
     /// (SwiftData adds the column by itself).
     var burstsData: Data?
+    /// The name the user gave the session, e.g. the festival. Optional for the same reason.
+    var title: String?
 
     // swiftlint:disable:next function_parameter_count
     init(
@@ -44,7 +46,8 @@ final class MeasurementSessionRecord {
         representativeAltitudeMeters: Double?,
         launchClusterCount: Int,
         largestClusterRadiusMeters: Double?,
-        burstsData: Data? = nil
+        burstsData: Data? = nil,
+        title: String? = nil
     ) {
         self.id = id
         self.startedAt = startedAt
@@ -61,6 +64,7 @@ final class MeasurementSessionRecord {
         self.launchClusterCount = launchClusterCount
         self.largestClusterRadiusMeters = largestClusterRadiusMeters
         self.burstsData = burstsData
+        self.title = title
     }
 }
 
@@ -70,6 +74,12 @@ extension MeasurementSessionRecord {
     var bursts: [BurstSummary] {
         guard let burstsData else { return [] }
         return (try? JSONDecoder().decode([BurstSummary].self, from: burstsData)) ?? []
+    }
+
+    /// Sets the name; blank input removes it.
+    func rename(to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        title = trimmed.isEmpty ? nil : trimmed
     }
 
     /// Builds a persistable summary from an aggregated session and its metadata. Keeps

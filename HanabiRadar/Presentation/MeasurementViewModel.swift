@@ -91,17 +91,28 @@ final class MeasurementViewModel: ObservableObject {
         var audioEnergy = 0.0
     }
     private var sessionStartedAt = Date()
+    /// Flashes (by onset) the user took out of the session.
+    private var excludedFlashes: Set<Double> = []
+    /// A scripted show instead of the camera, to try the app without fireworks. Uses no sensors,
+    /// permissions or network, and nothing from it can be saved.
+    let practice: Bool
+    /// The history record of the current result once saved, so it can be given a name.
+    private(set) var savedRecord: MeasurementSessionRecord?
     private let logger: StructuredLogging = AppLogger()
     private let permissions: PermissionsReading
     private let purchaseService: PurchaseService
 
     init(
-        permissions: PermissionsReading = CaptureFactory.makePermissionsService(),
+        practice: Bool = false,
+        permissions: PermissionsReading? = nil,
         purchaseService: PurchaseService = PurchaseServices.shared
     ) {
-        self.permissions = permissions
+        self.practice = practice
+        self.permissions = permissions ?? CaptureFactory.makePermissionsService(practice: practice)
         self.purchaseService = purchaseService
     }
+
+    private var usesMockSensors: Bool { practice || AppLaunch.useMockSensors }
 
     /// What the user should do now; drives the guidance panel.
     var phase: MeasurementPhase {
@@ -113,7 +124,7 @@ final class MeasurementViewModel: ObservableObject {
     }
 
     /// True when leaving now would lose measured bursts.
-    var hasUnsavedMeasurements: Bool { !live.measured.isEmpty && !saved }
+    var hasUnsavedMeasurements: Bool { !practice && !live.measured.isEmpty && !saved }
 
     /// Reads current sensor authorization and updates `capability`. Called when the app returns
     /// to the foreground, so a change made in Settings is reflected. A changed permission needs
@@ -135,9 +146,9 @@ final class MeasurementViewModel: ObservableObject {
         resetDetection()
         sessionStartedAt = Date()
         stage = .preparing
-        let coordinator = CaptureFactory.makeMotionLocationCoordinator(logger: logger)
+        let coordinator = CaptureFactory.makeMotionLocationCoordinator(logger: logger, practice: practice)
         self.coordinator = coordinator
-        let backend = CaptureFactory.makeUnifiedBackend()
+        let backend = CaptureFactory.makeUnifiedBackend(practice: practice)
         let controller = UnifiedCaptureController(backend: backend)
         self.controller = controller
         Task { @MainActor [weak self] in
@@ -154,7 +165,7 @@ final class MeasurementViewModel: ObservableObject {
         guard self.controller === controller else { return }
 
         coordinator.start()
-        if AppLaunch.useMockSensors {
+        if usesMockSensors {
             seedMockMotionLocation(coordinator)
         }
         // A manual observer set in a previous appearance survives coordinator recreation.
@@ -234,7 +245,9 @@ final class MeasurementViewModel: ObservableObject {
     /// Re-pairs what was detected and restarts the count-up when a different flash is pending.
     private func refreshLive() {
         guard let now = latestCaptureTime?.seconds else { return }
-        let updated = LiveMeasurements.resolve(flashes: flashes, transients: transients, nowSeconds: now)
+        let updated = LiveMeasurements.resolve(
+            flashes: flashes, transients: transients, nowSeconds: now, excludedFlashes: excludedFlashes
+        )
         if updated.pendingFlashSeconds != live.pendingFlashSeconds {
             // The detector reports a flash a moment after its onset; count from the onset.
             pendingFlashDate = updated.pendingFlashSeconds.map { Date().addingTimeInterval($0 - now) }
@@ -289,8 +302,9 @@ final class MeasurementViewModel: ObservableObject {
             flashes: flashes, transients: transients,
             timeline: coordinator.timeline, intrinsics: intrinsics, conditions: conditions,
             cameraToDevice: DeviceFrames.backCameraToDevice,
-            elevationProvider: ElevationProviderFactory.makeDefault(),
-            weatherProvider: AppLaunch.useMockSensors ? nil : WeatherKitProvider()
+            elevationProvider: practice ? nil : ElevationProviderFactory.makeDefault(),
+            weatherProvider: usesMockSensors ? nil : WeatherKitProvider(),
+            excludedFlashes: excludedFlashes
         )
         analyzing = false
         if let result {
@@ -304,10 +318,19 @@ final class MeasurementViewModel: ObservableObject {
                 fileName: "hanabi-radar-recording-\(Int(sessionStartedAt.timeIntervalSince1970)).json"
             )
             analysis = result
-            hasShownResult = true
+            hasShownResult = !practice
         } else {
             analysisIssue = .noBurst
         }
+    }
+
+    /// Takes a wrongly detected burst out of the result and out of the running measurement.
+    func exclude(burstID: Int) {
+        guard !saved, let result = analysis, result.bursts.count > 1,
+              let burst = result.bursts.first(where: { $0.id == burstID }) else { return }
+        excludedFlashes.insert(burst.flashSeconds)
+        analysis = result.removing(burstID: burstID)
+        refreshLive()
     }
 
     /// Closes the result and goes on measuring. What was measured stays, so nothing is lost by
@@ -339,7 +362,7 @@ final class MeasurementViewModel: ObservableObject {
     /// the tier: premium is unlimited, free keeps the most recent few (§18). Idempotent per
     /// result (the button disables once saved).
     func save(context: ModelContext) async {
-        guard let result = analysis, !saved else { return }
+        guard let result = analysis, !saved, !practice else { return }
         let premium = await purchaseService.isPremium()
         let store = SessionStore(context: context, retentionLimit: premium ? nil : SessionStore.freeRetentionLimit)
         let record = MeasurementSessionRecord.from(
@@ -353,6 +376,7 @@ final class MeasurementViewModel: ObservableObject {
         )
         do {
             try store.save(record)
+            savedRecord = record
             saved = true
         } catch {
             saveError = true
@@ -369,6 +393,8 @@ final class MeasurementViewModel: ObservableObject {
         audioDetector = AudioTransientDetector()
         flashes.removeAll()
         transients.removeAll()
+        excludedFlashes.removeAll()
+        savedRecord = nil
         latestIntrinsics = nil
         flashCount = 0
         bangCount = 0

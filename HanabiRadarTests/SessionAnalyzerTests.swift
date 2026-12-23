@@ -110,6 +110,31 @@ final class SessionAnalyzerTests: XCTestCase {
         XCTAssertEqual(requests, 1)
     }
 
+    func testRemovingABurstRenumbersAndSummarizesTheRest() {
+        let session = DemoEstimate.session          // four bursts, the second is the best
+        let first = session.removing(burstID: 1)
+        XCTAssertEqual(first.bursts.map(\.id), [1, 2, 3])
+        XCTAssertEqual(first.best.flashSeconds, session.best.flashSeconds, "the best burst stays the best")
+        XCTAssertEqual(first.summary.burstCount, 3)
+
+        let best = session.removing(burstID: session.bestBurstID)
+        XCTAssertFalse(best.bursts.contains { $0.flashSeconds == session.best.flashSeconds })
+        XCTAssertEqual(best.best.uncertainty.confidence, best.bursts.map(\.uncertainty.confidence).max())
+
+        let only = session.removing(burstID: 4).removing(burstID: 3).removing(burstID: 2)
+        XCTAssertEqual(only.bursts.count, 1)
+        XCTAssertEqual(only.removing(burstID: 1).bursts.count, 1, "a result is never empty")
+    }
+
+    func testExcludedFlashIsLeftOutOfTheAnalysis() async {
+        let scene = makeScenario()
+        let result = await SessionAnalyzer().analyze(
+            flashes: scene.flashes, transients: scene.transients, timeline: scene.timeline,
+            intrinsics: scene.intrinsics, conditions: conditions, excludedFlashes: [100]
+        )
+        XCTAssertNil(result)
+    }
+
     func testAnalyzeReturnsNilWithoutPairableCandidates() async {
         let scene = makeScenario()
         // Flash only, no audio transient → nothing to pair.

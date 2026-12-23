@@ -24,22 +24,44 @@ struct LiveMeasurements: Equatable {
     static let maxWaitSeconds = PairingConfig().maxDeltaT
 
     static func resolve(
-        flashes: [FlashCandidate], transients: [AudioTransientCandidate], nowSeconds: Double
+        flashes: [FlashCandidate], transients: [AudioTransientCandidate], nowSeconds: Double,
+        excludedFlashes: Set<Double> = []
     ) -> LiveMeasurements {
         // The same pairing the analysis uses, so the live list and the result agree.
         let pairs = EventPairingEngine().pair(flashes: flashes, audio: EchoDetector().annotate(transients))
-        let measured = pairs.enumerated().map { index, pair in
+        // Dropped after pairing, so a removed burst can't hand its bang to another flash.
+        let kept = pairs.filter { !excludedFlashes.contains($0.best.flash.onsetTime.seconds) }
+        let measured = kept.enumerated().map { index, pair in
             LiveMeasurement(
                 id: index + 1, flashSeconds: pair.best.flash.onsetTime.seconds,
                 delaySeconds: pair.best.deltaT, distanceMeters: pair.best.deltaT * soundSpeed
             )
         }
         // Sound arrives in order, so only flashes after the last matched one can still be waited for.
-        let lastMatched = measured.last?.flashSeconds ?? -Double.infinity
+        let lastMatched = pairs.last?.best.flash.onsetTime.seconds ?? -Double.infinity
         let pending = flashes.map(\.onsetTime.seconds)
-            .filter { $0 > lastMatched && nowSeconds - $0 <= maxWaitSeconds }
+            .filter { $0 > lastMatched && nowSeconds - $0 <= maxWaitSeconds && !excludedFlashes.contains($0) }
             .min()
         return LiveMeasurements(measured: measured, pendingFlashSeconds: pending)
+    }
+}
+
+extension LiveMeasurements {
+    /// How long the bang usually takes in this session, for "about N seconds to go".
+    var usualDelaySeconds: Double? {
+        measured.isEmpty ? nil : Statistics.median(measured.map(\.delaySeconds))
+    }
+}
+
+/// The scale of the strip along which the sound travels. Pure, so it is unit-tested.
+enum SoundTrackScale {
+    /// A round distance in the user's unit that holds everything shown on the strip.
+    static func outerMeters(farthestMeters: Double, metric: Bool) -> Double {
+        let mile = 1609.344
+        let steps: [Double] = metric
+            ? [1000, 2000, 3000, 5000, 8000, 12_000]
+            : [0.5 * mile, mile, 2 * mile, 3 * mile, 5 * mile, 8 * mile]
+        return steps.first { $0 >= farthestMeters } ?? farthestMeters
     }
 }
 

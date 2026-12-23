@@ -50,7 +50,11 @@ struct SettingsView: View {
             Button {
                 showingGuide = true
             } label: {
-                Label("使い方", systemImage: "questionmark.circle")
+                Label {
+                    Text("使い方").foregroundStyle(.white)
+                } icon: {
+                    Image(systemName: "questionmark.circle")
+                }
             }
         }
 

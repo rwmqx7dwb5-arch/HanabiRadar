@@ -21,7 +21,14 @@ jobs:
           - suite: ui-screens
             tests: -only-testing:HanabiRadarUITests -skip-testing:HanabiRadarUITests/MeasurementFlowUITests
           - suite: ui-flow
-            tests: -only-testing:HanabiRadarUITests/MeasurementFlowUITests
+            tests: >-
+              -only-testing:HanabiRadarUITests/MeasurementFlowUITests/testMeasureReviewAndSave
+              -only-testing:HanabiRadarUITests/MeasurementFlowUITests/testMeasurementFitsInLandscape
+          - suite: ui-tour
+            tests: >-
+              -only-testing:HanabiRadarUITests/MeasurementFlowUITests
+              -skip-testing:HanabiRadarUITests/MeasurementFlowUITests/testMeasureReviewAndSave
+              -skip-testing:HanabiRadarUITests/MeasurementFlowUITests/testMeasurementFitsInLandscape
     steps:
       # Pin to a commit SHA before release for supply-chain hardening.
       - uses: actions/checkout@v4
@@ -74,7 +81,7 @@ jobs:
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
       - name: Export screenshots
-        if: always() && matrix.suite == 'ui-flow'
+        if: always() && (matrix.suite == 'ui-flow' || matrix.suite == 'ui-tour')
         run: |
           xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/attachments
           python3 - <<'PY'
@@ -87,11 +94,12 @@ jobs:
                   if item["exportedFileName"].endswith(".png"):
                       shutil.copy(source / item["exportedFileName"], target / f"{name}.png")
           PY
+          sips -Z 1400 build/screenshots/*.png > /dev/null      # plenty to judge a layout
       - name: Upload screenshots
-        if: always() && matrix.suite == 'ui-flow'
+        if: always() && (matrix.suite == 'ui-flow' || matrix.suite == 'ui-tour')
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.suite }}
           path: build/screenshots
           if-no-files-found: ignore
 

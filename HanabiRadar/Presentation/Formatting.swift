@@ -196,20 +196,54 @@ enum Formatting {
         return seconds(estimate.lineOfSightDistance / estimate.effectiveSoundSpeed, language: language)
     }
 
+    /// Minutes to walk a distance as the crow flies, at the 80 m per minute Japanese property
+    /// listings use.
+    static func walkingMinutes(meters: Double) -> Int {
+        max(1, Int((max(meters, 0) / 80).rounded()))
+    }
+
+    static func towerName(language: Language = .current) -> String {
+        language == .ja ? "東京タワー" : "Tokyo Tower"
+    }
+
+    /// A height compared with a well-known tower, or nil when none is a sensible yardstick.
+    static func heightComparison(meters: Double, language: Language = .current) -> String? {
+        let ja = language == .ja
+        let towers: [(name: String, meters: Double)] = [
+            (ja ? "東京スカイツリー" : "Tokyo Skytree", 634),
+            (towerName(language: language), 333),
+            (ja ? "通天閣" : "Tsutenkaku Tower", 108),
+        ]
+        guard let tower = towers.first(where: { meters >= $0.meters * 0.9 }) else { return nil }
+        let ratio = meters / tower.meters
+        if ratio < 1.1 {
+            return ja ? "\(tower.name)とほぼ同じ高さ" : "About as high as \(tower.name)"
+        }
+        let times = String(format: "%.1f", ratio)
+        return ja ? "\(tower.name)の約 \(times) 倍の高さ" : "About \(times)× the height of \(tower.name)"
+    }
+
     /// Plain text for the share sheet. Leaves out coordinates on purpose, so sharing a result
     /// never gives away where the user was standing.
     static func shareText(
         estimate: BurstEstimate, uncertainty: UncertaintyResult, metric: Bool, language: Language = .current
     ) -> String {
+        shareText(
+            summary: BurstSummary(id: 1, estimate: estimate, uncertainty: uncertainty),
+            metric: metric, language: language
+        )
+    }
+
+    static func shareText(summary: BurstSummary, metric: Bool, language: Language = .current) -> String {
         let range = distanceLine(
-            median: uncertainty.distanceMedian, low95: uncertainty.distanceLow95,
-            high95: uncertainty.distanceHigh95, metric: metric, language: language)
-        let height = distance(meters: estimate.heightAboveGround ?? estimate.relativeHeight, metric: metric)
+            median: summary.distanceMeters, low95: summary.distanceLow95,
+            high95: summary.distanceHigh95, metric: metric, language: language)
+        let height = distance(meters: summary.heightMeters, metric: metric)
         if language == .ja {
-            let base = estimate.heightAboveGround == nil ? "観測点から" : "地上から"
+            let base = summary.isHeightAboveGround ? "地上から" : "観測点から"
             return "花火までの距離は約 \(range)、高さは\(base)約 \(height)（いずれも推定）— Hanabi Radar"
         }
-        let base = estimate.heightAboveGround == nil ? "above me" : "above ground"
+        let base = summary.isHeightAboveGround ? "above ground" : "above me"
         return "Fireworks ≈\(range) away, ≈\(height) \(base) (estimates) — Hanabi Radar"
     }
 

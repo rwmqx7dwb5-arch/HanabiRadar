@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Three short pages on how a measurement works. Shown once on first launch, before any
-/// permission prompt, and reachable later from the home and settings screens.
+/// Short pages on how a measurement works. Shown once on first launch, before any permission
+/// prompt, and reachable later from the home and settings screens, then with tips as well.
 struct GuideView: View {
-    var finishTitle: LocalizedStringKey = "閉じる"
+    var isOnboarding = false
     let onFinish: () -> Void
 
     @State private var page = 0
-    private let pageCount = 3
+    private var pageCount: Int { isOnboarding ? 3 : 4 }
 
     private var isLastPage: Bool { page == pageCount - 1 }
 
@@ -39,6 +39,12 @@ struct GuideView: View {
                     title: "カメラ・マイク・位置情報を使います",
                     message: "映像と音声は端末内だけで解析し、送信しません。位置の座標は、気温と標高の取得にのみ送信します。"
                 ) { sensorList }.tag(2)
+                if !isOnboarding {
+                    pageView(
+                        title: "うまく測るコツ",
+                        message: "3 発以上測ると、光と音の対応と打ち上げ区域の推定が確かになります。"
+                    ) { tipList }.tag(3)
+                }
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
 
@@ -50,7 +56,7 @@ struct GuideView: View {
                 }
             } label: {
                 if isLastPage {
-                    Text(finishTitle)
+                    Text(isOnboarding ? "はじめる" : "閉じる")
                 } else {
                     Text("次へ")
                 }
@@ -94,6 +100,15 @@ struct GuideView: View {
         .cardStyle()
     }
 
+    private var tipList: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            sensorRow("sparkle", Theme.ember, "単発の花火をねらう", "連発より、間をおいて上がる花火が向いています")
+            sensorRow("iphone", Theme.sky, "iPhone を固定する", "手すりや三脚で支えると、方向が安定します")
+            sensorRow("speaker.slash", Theme.rose, "静かな場所で測る", "拍手やスピーカーの音を爆発音と間違えにくくなります")
+        }
+        .cardStyle()
+    }
+
     private func sensorRow(
         _ symbol: String, _ tint: Color, _ name: LocalizedStringKey, _ purpose: LocalizedStringKey
     ) -> some View {
@@ -120,10 +135,11 @@ private struct AimIllustration: View {
     var body: some View {
         FireworkCanvas()
             .overlay {
+                // Around the big firework in the middle.
                 ViewfinderBrackets()
                     .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .frame(width: 190, height: 190)
-                    .offset(y: -12)
+                    .frame(width: 240, height: 240)
+                    .offset(x: 8, y: -16)
             }
             .frame(height: 280)
             .accessibilityHidden(true)
@@ -198,13 +214,9 @@ private struct SoundDelayIllustration: View {
                     style: StrokeStyle(lineWidth: 3, lineCap: .round)
                 )
             }
-            for ray in 0..<14 {
-                let angle = Double(ray) / 14 * 2 * .pi
-                var path = Path()
-                path.move(to: CGPoint(x: Double(burst.x) + cos(angle) * 8, y: Double(burst.y) + sin(angle) * 8))
-                path.addLine(to: CGPoint(x: Double(burst.x) + cos(angle) * 26, y: Double(burst.y) + sin(angle) * 26))
-                context.stroke(path, with: .color(Theme.ember), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-            }
+            // Opens at once and hangs there while its sound is still on the way.
+            FireworkShell(center: burst, reach: 52, rays: 52, color: Theme.ember)
+                .draw(progress: min(0.15 + elapsed * 0.4, 0.6), in: context)
             context.draw(
                 Text(Image(systemName: "figure.stand")).font(.system(size: 44)).foregroundStyle(Theme.sky), at: viewer
             )

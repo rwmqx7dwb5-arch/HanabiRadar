@@ -58,6 +58,17 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertEqual(try store.allSessions().count, 5)
     }
 
+    func testRenameTrimsAndClears() throws {
+        let store = try makeStore(limit: nil)
+        let session = record(day: 1)
+        XCTAssertNil(session.title)
+        try store.save(session)
+        session.rename(to: "  夏まつり花火大会 ")
+        XCTAssertEqual(try store.allSessions().first?.title, "夏まつり花火大会")
+        session.rename(to: "  ")
+        XCTAssertNil(session.title)
+    }
+
     func testDeleteAll() throws {
         let store = try makeStore(limit: nil)
         for day in 1...3 { try store.save(record(day: day)) }

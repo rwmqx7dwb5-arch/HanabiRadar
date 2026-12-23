@@ -17,65 +17,155 @@ enum SightGeometry {
     }
 }
 
-/// A side view of the estimate: you, the line of sight, and the burst above its ground point.
+/// The bursts of a session from the side at true scale: you, the line of sight, and each burst
+/// above the ground, with Tokyo Tower as a yardstick when it fits.
 struct SightDiagram: View {
-    let horizontalMeters: Double
-    let heightMeters: Double
+    let bursts: [BurstSummary]
+    let selectedID: Int?
     let metric: Bool
 
-    var body: some View {
-        VStack(spacing: 10) {
-            drawing
-                .frame(height: 150)
-                .accessibilityHidden(true)
-            HStack(alignment: .firstTextBaseline) {
-                Label("あなた", systemImage: "figure.stand")
-                Spacer()
-                Text("水平距離 約 \(Formatting.distance(meters: horizontalMeters, metric: metric))")
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-        }
+    private static let towerMeters = 333.0
+
+    /// Height above the observer's eye level, which is what the sight line shows.
+    private static func rise(_ burst: BurstSummary) -> Double {
+        max(burst.distanceMeters * sin(burst.elevationDegrees * .pi / 180), 0)
     }
 
-    private var drawing: some View {
+    var body: some View {
         Canvas { context, size in
-            let margin = 18.0
-            let ground = Double(size.height) - margin
-            let offset = SightGeometry.burstOffset(
-                horizontalMeters: horizontalMeters, heightMeters: heightMeters,
-                width: Double(size.width) - margin * 2, height: ground - margin
+            let left = 24.0, right = 30.0, top = 34.0, bottom = 26.0
+            let ground = Double(size.height) - bottom
+            let farthest = bursts.map(\.horizontalMeters).max() ?? 0
+            let highest = bursts.map(Self.rise).max() ?? 0
+            let fitted = SightGeometry.burstOffset(
+                horizontalMeters: farthest, heightMeters: highest,
+                width: Double(size.width) - left - right, height: ground - top
             )
-            let observer = CGPoint(x: margin, y: ground)
-            let burst = CGPoint(x: margin + offset.right, y: ground - offset.up)
-            let below = CGPoint(x: margin + offset.right, y: ground)
+            // Points per meter; the larger of the two extents always has a size.
+            let scale = farthest >= highest
+                ? (farthest > 0 ? fitted.right / farthest : 0)
+                : fitted.up / highest
+            guard scale > 0 else { return }
 
-            var groundLine = Path()
-            groundLine.move(to: CGPoint(x: 0, y: ground))
-            groundLine.addLine(to: CGPoint(x: Double(size.width), y: ground))
-            context.stroke(groundLine, with: .color(.white.opacity(0.3)), lineWidth: 1)
-
-            var drop = Path()
-            drop.move(to: burst)
-            drop.addLine(to: below)
-            context.stroke(
-                drop, with: .color(.white.opacity(0.5)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])
+            line(
+                [CGPoint(x: 0, y: ground), CGPoint(x: Double(size.width), y: ground)],
+                .white.opacity(0.3), width: 1, in: context
             )
+            drawTower(scale: scale, left: left, ground: ground, reach: fitted.right, in: context)
 
-            var sight = Path()
-            sight.move(to: observer)
-            sight.addLine(to: burst)
-            context.stroke(sight, with: .color(Theme.ember), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-
-            for ray in 0..<12 {
-                let angle = Double(ray) / 12 * 2 * Double.pi
-                var spark = Path()
-                spark.move(to: CGPoint(x: Double(burst.x) + cos(angle) * 4, y: Double(burst.y) + sin(angle) * 4))
-                spark.addLine(to: CGPoint(x: Double(burst.x) + cos(angle) * 14, y: Double(burst.y) + sin(angle) * 14))
-                context.stroke(spark, with: .color(Theme.rose), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            let observer = CGPoint(x: left, y: ground)
+            // The selected burst last, so nothing covers it.
+            for burst in bursts.sorted(by: { ($0.id == selectedID ? 1 : 0) < ($1.id == selectedID ? 1 : 0) }) {
+                let point = CGPoint(
+                    x: left + burst.horizontalMeters * scale, y: ground - Self.rise(burst) * scale
+                )
+                if burst.id == selectedID {
+                    drawSelected(burst, at: point, observer: observer, ground: ground, width: Double(size.width), in: context)
+                } else {
+                    context.fill(Path(ellipseIn: circle(point, 4)), with: .color(Theme.ember.opacity(0.5)))
+                }
             }
-            let dot = CGRect(x: Double(observer.x) - 5, y: Double(observer.y) - 5, width: 10, height: 10)
-            context.fill(Path(ellipseIn: dot), with: .color(Theme.sky))
+            context.draw(
+                Text(Image(systemName: "figure.stand")).font(.system(size: 22)).foregroundStyle(Theme.sky),
+                at: CGPoint(x: left - 8, y: ground), anchor: .bottom
+            )
         }
+        .frame(height: 230)
+        .accessibilityHidden(true)
+    }
+
+    private func drawSelected(
+        _ burst: BurstSummary, at point: CGPoint, observer: CGPoint, ground: Double, width: Double,
+        in context: GraphicsContext
+    ) {
+        line([observer, point], Theme.ember, width: 2.5, in: context)
+        var drop = Path()
+        drop.move(to: point)
+        drop.addLine(to: CGPoint(x: Double(point.x), y: ground))
+        context.stroke(drop, with: .color(.white.opacity(0.5)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+        // A still picture of a burst that has just opened.
+        FireworkShell(center: point, reach: 28, rays: 40, color: Theme.ember).draw(progress: 0.5, in: context)
+
+        // Labels stay inside the picture whichever side the burst is on.
+        let x = min(max(Double(point.x), 44), width - 44)
+        context.draw(
+            Text(verbatim: Formatting.distance(meters: burst.horizontalMeters, metric: metric))
+                .font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.85)),
+            at: CGPoint(x: x, y: ground + 5), anchor: .top
+        )
+        context.draw(
+            Text(verbatim: Formatting.distance(meters: burst.heightMeters, metric: metric))
+                .font(.caption.weight(.semibold)).foregroundStyle(.white),
+            at: CGPoint(x: Double(point.x) - 8, y: (Double(point.y) + 30 + ground) / 2), anchor: .trailing
+        )
+    }
+
+    /// A faint outline of Tokyo Tower at the same scale, when it is big enough to recognize.
+    private func drawTower(scale: Double, left: Double, ground: Double, reach: Double, in context: GraphicsContext) {
+        let height = Self.towerMeters * scale
+        guard height >= 24, height <= ground - 20, reach >= 150 else { return }
+        let x = left + reach * 0.42
+        let half = height * 0.14
+        func at(_ dx: Double, _ up: Double) -> CGPoint { CGPoint(x: x + dx * half, y: ground - up * height) }
+
+        var tower = Path()
+        tower.move(to: at(-1, 0))
+        tower.addQuadCurve(to: at(-0.12, 0.72), control: at(-0.30, 0.25))
+        tower.addLine(to: at(0, 1))
+        tower.addLine(to: at(0.12, 0.72))
+        tower.addQuadCurve(to: at(1, 0), control: at(0.30, 0.25))
+        context.fill(tower, with: .color(.white.opacity(0.07)))
+        context.stroke(tower, with: .color(.white.opacity(0.32)), lineWidth: 1)
+        context.draw(
+            Text(verbatim: Formatting.towerName()).font(.caption2).foregroundStyle(.white.opacity(0.6)),
+            at: CGPoint(x: x, y: ground + 5), anchor: .top
+        )
+    }
+
+    private func line(_ points: [CGPoint], _ color: Color, width: Double, in context: GraphicsContext) {
+        var path = Path()
+        path.addLines(points)
+        context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
+    }
+
+    private func circle(_ center: CGPoint, _ radius: Double) -> CGRect {
+        CGRect(x: Double(center.x) - radius, y: Double(center.y) - radius, width: radius * 2, height: radius * 2)
+    }
+}
+
+/// The bursts of a session drawn from the side or from above, with a switch between the two.
+struct BurstPlots: View {
+    let bursts: [BurstSummary]
+    let selectedID: Int?
+    let metric: Bool
+
+    private enum Viewpoint: Hashable { case side, above }
+
+    @State private var viewpoint = Viewpoint.side
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Picker("見る向き", selection: $viewpoint) {
+                Text("横から").tag(Viewpoint.side)
+                Text("上から").tag(Viewpoint.above)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("viewpoint-picker")
+            switch viewpoint {
+            case .side:
+                SightDiagram(bursts: bursts, selectedID: selectedID, metric: metric)
+            case .above:
+                RadarPlot(bursts: bursts, selectedID: selectedID, metric: metric)
+                    .frame(maxWidth: 340)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+}
+
+#Preview {
+    ZStack {
+        NightBackground()
+        BurstPlots(bursts: DemoEstimate.session.bursts.map(\.summary), selectedID: 2, metric: true).padding()
     }
 }

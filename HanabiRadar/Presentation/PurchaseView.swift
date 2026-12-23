@@ -39,10 +39,8 @@ struct PurchaseView: View {
 
     private var header: some View {
         VStack(spacing: 10) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 52, weight: .light))
-                .foregroundStyle(Theme.ember)
-                .accessibilityHidden(true)
+            FireworkCanvas()
+                .frame(height: 150)
             Text("プレミアムでできること")
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
@@ -104,10 +102,12 @@ struct PurchaseView: View {
     }
 
     private func feature(_ symbol: String, _ text: LocalizedStringKey) -> some View {
-        Label {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .foregroundStyle(Theme.ember)
+                .frame(width: 28)
+                .accessibilityHidden(true)
             Text(text)
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(Theme.ember)
         }
     }
 }

@@ -5,15 +5,15 @@ import HanabiCapture
 
 /// Measurement screen, shown full screen. One `AVCaptureSession` drives both the live camera
 /// preview and the capture pipeline (mock services in UI tests / Simulator, device services at
-/// runtime). The preview fills the screen; the panel at the bottom says what to do next, counts
-/// the seconds while a bang is on its way, and shows the distance the moment it arrives.
+/// runtime). The preview fills the screen; the panel at the bottom says what to do next, follows
+/// the sound while a bang is on its way, and shows the distance the moment it arrives.
 ///
 /// No haptics or sounds here on purpose: the microphone would pick them up.
 struct MeasurementView: View {
     /// Called when the user leaves; true when a result was shown during the session.
     private let onClose: (_ hadResult: Bool) -> Void
 
-    @StateObject private var model = MeasurementViewModel()
+    @StateObject private var model: MeasurementViewModel
     @AppStorage("unit.distanceMetric") private var metric = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -25,7 +25,9 @@ struct MeasurementView: View {
     @State private var confirmingClose = false
     @State private var confirmingRestart = false
 
-    init(onClose: @escaping (_ hadResult: Bool) -> Void = { _ in }) {
+    /// `practice` plays simulated fireworks, so the flow can be tried without any.
+    init(practice: Bool = false, onClose: @escaping (_ hadResult: Bool) -> Void = { _ in }) {
+        _model = StateObject(wrappedValue: MeasurementViewModel(practice: practice))
         self.onClose = onClose
     }
 
@@ -56,7 +58,7 @@ struct MeasurementView: View {
         .onChange(of: model.bangEventID) { _, _ in pulse($bangActive) }
         .sheet(isPresented: resultSheetBinding) {
             if let result = model.analysis {
-                MeasurementResultSheet(model: model, result: result) { onClose(true) }
+                MeasurementResultSheet(model: model, result: result) { onClose(model.hasShownResult) }
             }
         }
         .alert(issueTitle, isPresented: issueBinding) {
@@ -134,15 +136,25 @@ struct MeasurementView: View {
             .confirmationDialog(
                 "保存していない測定があります", isPresented: $confirmingClose, titleVisibility: .visible
             ) {
+                Button("結果を見て保存する") { Task { await model.analyze() } }
                 Button("保存せずに終了", role: .destructive) { onClose(model.hasShownResult) }
                 Button("測定を続ける", role: .cancel) {}
-            } message: {
-                Text("「結果を見る」から保存できます。")
             }
 
             Spacer()
 
-            if AppLaunch.diagnosticsEnabled {
+            if model.practice {
+                Text("練習")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Theme.ember, in: Capsule())
+                    .accessibilityIdentifier("practice-badge")
+                Spacer()
+            }
+
+            if AppLaunch.diagnosticsEnabled && !model.practice {
                 Button {
                     showingSensors.toggle()
                 } label: {
@@ -151,7 +163,10 @@ struct MeasurementView: View {
                 .accessibilityLabel(Text("センサー情報"))
                 .accessibilityIdentifier("toggle-sensors")
             }
-            if model.flashCount + model.bangCount > 0 {
+            if model.practice {
+                // Keeps the badge in the middle, opposite the close button.
+                Color.clear.frame(width: 44, height: 44)
+            } else if model.flashCount + model.bangCount > 0 {
                 Button {
                     if model.hasUnsavedMeasurements { confirmingRestart = true } else { model.restartDetection() }
                 } label: {
@@ -203,17 +218,11 @@ struct MeasurementView: View {
     private var controlPanel: some View {
         VStack(alignment: .leading, spacing: 16) {
             readout
-            if !model.live.measured.isEmpty {
-                measuredStrip
-            }
-            HStack(spacing: 10) {
-                detectionChip(symbol: "sparkles", label: "発光", count: model.flashCount,
-                              active: flashActive, tint: Theme.ember)
-                    .accessibilityIdentifier("flash-chip")
-                detectionChip(symbol: "waveform", label: "爆発音", count: model.bangCount,
-                              active: bangActive, tint: Theme.rose,
-                              level: AudioLevel.normalized(energy: model.latestAudioEnergy))
-                    .accessibilityIdentifier("bang-chip")
+            if showsSoundTrack {
+                SoundTrack(
+                    measured: model.live.measured.map(\.distanceMeters),
+                    since: model.phase == .waitingForBang ? model.pendingFlashDate : nil, metric: metric
+                )
             }
             actions
         }
@@ -221,6 +230,13 @@ struct MeasurementView: View {
         .frame(maxWidth: 520)
         .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 28))
         .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(.white.opacity(0.14)))
+    }
+
+    private var showsSoundTrack: Bool {
+        switch model.phase {
+        case .waitingForFlash, .waitingForBang, .ready, .analyzing: return true
+        case .preparing, .cameraBlocked, .failed, .soundUnavailable: return false
+        }
     }
 
     /// The heart of the screen: guidance, then the running count, then the distance.
@@ -233,46 +249,31 @@ struct MeasurementView: View {
                     Image(systemName: phaseSymbol).foregroundStyle(Theme.ember)
                 }
                 Text(phaseTitle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .accessibilityIdentifier("measurement-view")
+                Spacer(minLength: 8)
+                if showsSoundTrack {
+                    MicrophoneMeter(
+                        level: AudioLevel.normalized(energy: model.latestAudioEnergy), bangDetected: bangActive
+                    )
+                }
             }
             .font(.headline)
             .foregroundStyle(.white)
 
             if model.phase == .waitingForBang, let since = model.pendingFlashDate {
-                SoundCountUp(since: since, metric: metric)
+                SoundCountUp(since: since, usualDelay: model.live.usualDelaySeconds, metric: metric)
             } else if model.phase == .ready, let latest = model.live.measured.last {
                 bigNumber(Text("約 \(Formatting.roughDistance(meters: latest.distanceMeters, metric: metric))"))
                     .accessibilityIdentifier("live-distance")
-                caption(Text("音の遅れ \(Formatting.seconds(latest.delaySeconds))。続けて測るほど、結果が確かになります。"))
+                caption(Text("光ってから \(Formatting.seconds(latest.delaySeconds))で音が届きました。続けて測ると、より確かになります。"))
             } else {
                 caption(Text(phaseMessage))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-    }
-
-    /// Each measured burst; the newest is on the left, in view without scrolling.
-    private var measuredStrip: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(model.live.measured.reversed()) { burst in
-                    HStack(spacing: 6) {
-                        Text(verbatim: "\(burst.id)")
-                            .foregroundStyle(.white.opacity(0.7))
-                        Text(verbatim: Formatting.roughDistance(meters: burst.distanceMeters, metric: metric))
-                            .foregroundStyle(.white)
-                    }
-                    .font(.footnote.weight(.semibold).monospacedDigit())
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(.white.opacity(0.12), in: Capsule())
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-        .scrollIndicators(.hidden)
-        .accessibilityIdentifier("measured-strip")
     }
 
     @ViewBuilder
@@ -331,7 +332,7 @@ struct MeasurementView: View {
         case .cameraBlocked: return "測定できません"
         case .failed: return "カメラを開始できませんでした"
         case .soundUnavailable: return "音を検出できません"
-        case .waitingForFlash: return "花火にカメラを向けてください"
+        case .waitingForFlash: return model.practice ? "まもなく花火が上がります" : "花火にカメラを向けてください"
         case .waitingForBang: return "音が届くのを待っています"
         case .ready: return "いまの花火までの距離"
         case .analyzing: return "解析中…"
@@ -344,54 +345,17 @@ struct MeasurementView: View {
         case .cameraBlocked: return "設定でカメラを許可すると測定できます。"
         case .failed: return "ほかのアプリがカメラを使っていないか確認してください。"
         case .soundUnavailable: return "距離の推定には爆発音が必要です。設定でマイクを許可してください。"
-        case .waitingForFlash: return "花火が光って音が届くと、距離が自動で表示されます。"
+        case .waitingForFlash:
+            return model.practice
+                ? "本番では、花火が開くあたりにカメラを向けて待ちます。"
+                : "花火が光って音が届くと、距離が自動で表示されます。"
         case .waitingForBang: return "そのまま動かさずに待ってください。"
         case .ready: return "続けて測るほど、結果が確かになります。"
         case .analyzing: return "気象と標高を取得しています。数秒かかることがあります。"
         }
     }
 
-    /// A running count that lights up when a new detection arrives. `level` draws a live meter,
-    /// so it is plain to see that the microphone hears something.
-    private func detectionChip(
-        symbol: String, label: LocalizedStringKey, count: Int, active: Bool, tint: Color, level: Double? = nil
-    ) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol)
-                .foregroundStyle(count > 0 ? tint : .white.opacity(0.7))
-            Text(label)
-                .foregroundStyle(.white.opacity(0.85))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Spacer(minLength: 4)
-            Text(verbatim: "\(count)")
-                .font(.headline.monospacedDigit())
-                .foregroundStyle(.white)
-        }
-        .font(.footnote)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity)
-        .background(alignment: .leading) {
-            if let level {
-                GeometryReader { geometry in
-                    tint.opacity(0.28)
-                        .frame(width: geometry.size.width * level)
-                        .animation(reduceMotion ? nil : .linear(duration: 0.25), value: level)
-                }
-            }
-        }
-        .background(active ? tint.opacity(0.35) : .white.opacity(0.10))
-        .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(active ? tint : .clear, lineWidth: 2))
-        .scaleEffect(active && !reduceMotion ? 1.05 : 1.0)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: active)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(label))
-        .accessibilityValue(Text(verbatim: "\(count)"))
-    }
-
-    /// Briefly lights a chip when a detection fires, then relaxes it.
+    /// Briefly lights an indicator when a detection fires, then relaxes it.
     private func pulse(_ active: Binding<Bool>) {
         active.wrappedValue = true
         Task { @MainActor in
@@ -434,6 +398,9 @@ struct MeasurementView: View {
                 CameraPreviewView(session: session)
             } else {
                 NightBackground()
+                if let since = model.pendingFlashDate {
+                    TimedFirework(since: since)
+                }
             }
             // The middle of the picture, which is the direction the compass strip reads.
             ViewfinderBrackets()
@@ -456,6 +423,7 @@ struct MeasurementView: View {
             Text("最大輝度: \(Int((model.latestPeakLuminance * 100).rounded()))％")
             Text("音声フレーム: \(model.audioSamples)")
             Text("音圧: \(String(format: "%.3f", model.latestAudioEnergy))")
+            Text("発光: \(model.flashCount) / 爆発音: \(model.bangCount)")
             Text("姿勢: \(model.attitudeCount) / 位置: \(model.locationCount)")
         }
         .font(.footnote.monospaced())
@@ -471,7 +439,12 @@ struct MeasurementView: View {
 /// at least that far away.
 private struct SoundCountUp: View {
     let since: Date
+    /// How long the sound took for the bursts measured before, if any.
+    let usualDelay: Double?
     let metric: Bool
+
+    /// Below this the countdown would be over before it could be read.
+    private static let shortestCountdown = 0.2
 
     var body: some View {
         TimelineView(.periodic(from: since, by: 0.1)) { timeline in
@@ -481,7 +454,13 @@ private struct SoundCountUp: View {
                 Text(verbatim: Formatting.seconds(elapsed))
                     .font(.system(size: 46, weight: .bold, design: .rounded).monospacedDigit())
                     .foregroundStyle(.white)
-                Text("花火は約 \(traveled) より遠くです。動かさずに待ってください。")
+                Group {
+                    if let usualDelay, usualDelay - elapsed >= Self.shortestCountdown {
+                        Text("前の花火と同じ距離なら、あと約 \(Formatting.seconds(usualDelay - elapsed))")
+                    } else {
+                        Text("花火は約 \(traveled) より遠くです。動かさずに待ってください。")
+                    }
+                }
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.white.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
@@ -506,6 +485,7 @@ private struct MeasurementResultSheet: View {
     @AppStorage("unit.distanceMetric") private var metric = true
     @State private var isPremium = true
     @State private var saving = false
+    @State private var naming = false
 
     /// Explicit: the `@Query` macro's private storage can make the memberwise init private.
     init(model: MeasurementViewModel, result: SessionAnalyzer.Result, onFinish: @escaping () -> Void) {
@@ -516,8 +496,12 @@ private struct MeasurementResultSheet: View {
 
     var body: some View {
         NavigationStack {
-            ResultView(result: result, metric: metric, recording: model.recording)
-                .safeAreaInset(edge: .bottom) { saveBar }
+            ResultView(
+                result: result, metric: metric, recording: model.practice ? nil : model.recording,
+                sampleNotice: model.practice ? "これは練習です。実際の測定結果ではありません。" : nil,
+                onExclude: model.saved ? nil : { model.exclude(burstID: $0) }
+            )
+                .safeAreaInset(edge: .bottom) { bottomBar }
                 // On the screen itself, so it reruns after returning from the purchase screen.
                 .task { isPremium = await PurchaseServices.shared.isPremium() }
                 .toolbar {
@@ -527,6 +511,7 @@ private struct MeasurementResultSheet: View {
                     }
                 }
         }
+        .sessionNameAlert(isPresented: $naming, session: model.savedRecord)
         .alert("保存に失敗しました", isPresented: $model.saveError) {
             Button("OK", role: .cancel) {}
         }
@@ -534,6 +519,19 @@ private struct MeasurementResultSheet: View {
 
     private var willDropOldest: Bool {
         !isPremium && !model.saved && savedSessions.count >= SessionStore.freeRetentionLimit
+    }
+
+    @ViewBuilder
+    private var bottomBar: some View {
+        if model.practice {
+            Button("練習を終える", action: onFinish)
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("finish-practice")
+                .padding()
+                .background(.ultraThinMaterial)
+        } else {
+            saveBar
+        }
     }
 
     private var saveBar: some View {
@@ -545,9 +543,17 @@ private struct MeasurementResultSheet: View {
                     .multilineTextAlignment(.center)
             }
             if model.saved {
-                Label("履歴に保存しました", systemImage: "checkmark.circle.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.green)
+                HStack {
+                    Label("履歴に保存しました", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    Spacer()
+                    if model.savedRecord != nil {
+                        Button("名前をつける") { naming = true }
+                            .accessibilityIdentifier("name-session")
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 4)
                 Button("測定を終える", action: onFinish)
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("finish-measurement")

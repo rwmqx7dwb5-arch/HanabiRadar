@@ -10,8 +10,13 @@ struct HomeView: View {
     private var sessions: [MeasurementSessionRecord]
     @AppStorage("unit.distanceMetric") private var metric = true
     @State private var showingGuide = false
-    @State private var measuring = false
+    @State private var session: MeasuringSession?
     @State private var sawResult = false
+
+    private enum MeasuringSession: Int, Identifiable {
+        case real, practice
+        var id: Int { rawValue }
+    }
 
     /// Explicit: the `@Query` macro's private storage can make the memberwise init private.
     init(onShowHistory: @escaping () -> Void = {}) {
@@ -20,11 +25,15 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 28) {
+            VStack(spacing: 14) {
                 hero
+                    .padding(.bottom, 14)
                 if let latest = sessions.first {
                     latestSession(latest)
-                } else {
+                        .padding(.bottom, 14)
+                }
+                practiceCard
+                if sessions.isEmpty {
                     sampleCard
                 }
                 guideCard
@@ -37,10 +46,10 @@ struct HomeView: View {
         .sheet(isPresented: $showingGuide) {
             GuideView { showingGuide = false }
         }
-        .fullScreenCover(isPresented: $measuring, onDismiss: showSessionEndAd) {
-            MeasurementView { hadResult in
+        .fullScreenCover(item: $session, onDismiss: showSessionEndAd) { current in
+            MeasurementView(practice: current == .practice) { hadResult in
                 sawResult = hadResult
-                measuring = false
+                session = nil
             }
             .preferredColorScheme(.dark)
             .tint(Theme.ember)
@@ -58,10 +67,10 @@ struct HomeView: View {
         VStack(spacing: 12) {
             ZStack(alignment: .bottom) {
                 FireworkCanvas()
-                    .frame(height: 230)
-                    .padding(.bottom, 46)
+                    .frame(height: heroHeight)
+                    .padding(.bottom, 40)
                 GroundRings()
-                    .frame(height: 92)
+                    .frame(height: 84)
             }
             Text(verbatim: "Hanabi Radar")
                 .font(.system(.largeTitle, design: .rounded).bold())
@@ -72,7 +81,7 @@ struct HomeView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button {
-                measuring = true
+                session = .real
             } label: {
                 Label("測定をはじめる", systemImage: "camera.viewfinder")
             }
@@ -81,6 +90,9 @@ struct HomeView: View {
             .accessibilityIdentifier("go-measurement")
         }
     }
+
+    /// Smaller once there is a measurement to show, which then fits on the first screen.
+    private var heroHeight: CGFloat { sessions.isEmpty ? 230 : 180 }
 
     private func latestSession(_ session: MeasurementSessionRecord) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -106,27 +118,27 @@ struct HomeView: View {
         }
     }
 
+    private var practiceCard: some View {
+        Button {
+            session = .practice
+        } label: {
+            MenuCard(title: "練習してみる", detail: "花火がなくても、模擬の花火で測定の流れを試せます。") {
+                cardIcon("hand.tap")
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("go-practice")
+    }
+
     private var sampleCard: some View {
         NavigationLink {
             DemoResultScreen()
         } label: {
-            HStack(spacing: 16) {
+            MenuCard(title: "サンプル結果を見る", detail: "距離や高さがどう表示されるか確認できます。") {
                 RadarPlot(
                     bursts: DemoEstimate.session.bursts.map(\.summary), metric: metric, showsLabels: false
                 )
-                .frame(width: 64)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("サンプル結果を見る")
-                        .font(.headline)
-                    Text("測定するとどんな結果が出るか、サンプルで確認できます。")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 0)
-                chevron
             }
-            .cardStyle()
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("go-result")
@@ -136,31 +148,46 @@ struct HomeView: View {
         Button {
             showingGuide = true
         } label: {
-            HStack(spacing: 16) {
-                Image(systemName: "questionmark.circle")
-                    .font(.title2)
-                    .foregroundStyle(Theme.ember)
-                    .frame(width: 64)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("使い方").font(.headline)
-                    Text("測定のしくみとコツ")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                chevron
+            MenuCard(title: "使い方", detail: "測定のしくみと、うまく測るコツ") {
+                cardIcon("questionmark.circle")
             }
-            .cardStyle()
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("go-guide")
     }
 
-    private var chevron: some View {
-        Image(systemName: "chevron.right")
-            .font(.footnote.bold())
-            .foregroundStyle(.secondary)
-            .accessibilityHidden(true)
+    private func cardIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.title2)
+            .foregroundStyle(Theme.ember)
+    }
+}
+
+/// A tappable card: a picture, what it opens, and a chevron.
+private struct MenuCard<Picture: View>: View {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+    @ViewBuilder let picture: Picture
+
+    var body: some View {
+        HStack(spacing: 14) {
+            picture
+                .frame(width: 48, height: 48)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.headline)
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.bold())
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
+        .cardStyle()
     }
 }

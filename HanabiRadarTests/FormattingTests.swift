@@ -140,4 +140,16 @@ final class FormattingTests: XCTestCase {
             Formatting.weatherPartialNote(estimate: verticalEstimate(iterations: 0), language: .en),
             "Weather correction: partly not applied")
     }
+
+    func testHeightIsComparedWithASensibleTower() {
+        XCTAssertNil(Formatting.heightComparison(meters: 60, language: .ja))
+        XCTAssertEqual(Formatting.heightComparison(meters: 110, language: .ja), "通天閣とほぼ同じ高さ")
+        XCTAssertEqual(Formatting.heightComparison(meters: 500, language: .ja), "東京タワーの約 1.5 倍の高さ")
+        XCTAssertEqual(Formatting.heightComparison(meters: 640, language: .en), "About as high as Tokyo Skytree")
+    }
+
+    func testWalkingTime() {
+        XCTAssertEqual(Formatting.walkingMinutes(meters: 1200), 15)
+        XCTAssertEqual(Formatting.walkingMinutes(meters: 0), 1)
+    }
 }
