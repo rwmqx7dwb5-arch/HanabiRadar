@@ -109,7 +109,8 @@ struct MeasurementView: View {
                     controlPanel
                     ScrollView { controlPanel }
                 }
-                .frame(width: 330)
+                // Narrow enough to leave the middle of the picture, the point being aimed at, in view.
+                .frame(width: 264)
             }
         } else {
             VStack(spacing: 10) {
@@ -423,6 +424,9 @@ struct MeasurementView: View {
         }
     }
 
+    /// Smaller in landscape, where the compass strip and the panel sit close to the middle.
+    private var bracketSize: CGFloat { verticalSizeClass == .compact ? 96 : 150 }
+
     /// The live camera feed, or a placeholder when there is no session (Simulator / mock).
     private var preview: some View {
         ZStack {
@@ -437,7 +441,7 @@ struct MeasurementView: View {
                     flashActive ? Theme.ember : .white.opacity(0.5),
                     style: StrokeStyle(lineWidth: flashActive ? 4 : 2, lineCap: .round)
                 )
-                .frame(width: 150, height: 150)
+                .frame(width: bracketSize, height: bracketSize)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: flashActive)
         }
         .accessibilityElement(children: .ignore)

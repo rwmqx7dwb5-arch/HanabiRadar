@@ -109,6 +109,8 @@ final class MeasurementFlowUITests: XCTestCase {
         XCTAssertTrue(app.byID("live-distance").waitForExistence(timeout: 30))
         snapshot("20-measure-landscape")
         XCTAssertTrue(app.byID("analyze-button").isHittable)
+        let middle = app.windows.firstMatch.frame.midX
+        XCTAssertGreaterThan(app.byID("analyze-button").frame.minX, middle + 48, "the panel must not cover the aim point")
         XCTAssertTrue(app.byID("close-measurement").isHittable)
     }
 
