@@ -5,8 +5,10 @@ import HanabiCapture
 /// UI tests (and `-mock-sensors`) always get mocks, so the app runs in the Simulator
 /// without permission prompts or hardware. Camera + audio are captured by a single
 /// `AVCaptureSession` (unified controller); motion + location go through the coordinator.
+/// `practice` plays the scripted show instead of using any sensor or permission.
 enum CaptureFactory {
-    static func makeUnifiedBackend() -> UnifiedCaptureBackend {
+    static func makeUnifiedBackend(practice: Bool = false) -> UnifiedCaptureBackend {
+        if practice { return DemoCaptureBackend() }
         if AppLaunch.useMockSensors {
             return AppLaunch.demoCapture ? DemoCaptureBackend() : MockUnifiedCaptureBackend()
         }
@@ -15,8 +17,8 @@ enum CaptureFactory {
 
     /// Motion + location run through the coordinator; camera + audio are handled by the
     /// unified session, so the coordinator's AV slots use no-op mocks.
-    static func makeMotionLocationCoordinator(logger: StructuredLogging) -> CaptureCoordinator {
-        if AppLaunch.useMockSensors {
+    static func makeMotionLocationCoordinator(logger: StructuredLogging, practice: Bool = false) -> CaptureCoordinator {
+        if practice || AppLaunch.useMockSensors {
             return CaptureCoordinator(
                 capacity: 1800,
                 camera: MockCameraCaptureService(),
@@ -42,7 +44,8 @@ enum CaptureFactory {
     /// Reads sensor authorization. UI tests / `-mock-sensors` get a static reader (all
     /// authorized, so the measurement screen isn't gated); a `-force-mic-denied` UI test
     /// injects a denial to exercise the degraded-mode banner. Real builds probe the OS.
-    static func makePermissionsService() -> PermissionsReading {
+    static func makePermissionsService(practice: Bool = false) -> PermissionsReading {
+        if practice { return StaticPermissionsService() }
         if AppLaunch.useMockSensors {
             if AppLaunch.forceMicrophoneDenied {
                 return StaticPermissionsService(SensorPermissions(

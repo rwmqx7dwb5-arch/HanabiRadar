@@ -1,6 +1,191 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "%lld 発目を結果から除きますか？" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove burst %lld from the result?" } }
+      }
+    },
+    "3 発以上測ると、光と音の対応と打ち上げ区域の推定が確かになります。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Measure three or more bursts to match light and sound reliably and to estimate the launch area." } }
+      }
+    },
+    "iPhone を固定する" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keep the iPhone steady" } }
+      }
+    },
+    "うまく測るコツ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Tips for a good measurement" } }
+      }
+    },
+    "くわしい数値" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All the figures" } }
+      }
+    },
+    "この花火の操作" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Actions for this burst" } }
+      }
+    },
+    "この花火を除く" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove this burst" } }
+      }
+    },
+    "これは練習です。実際の測定結果ではありません。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This is practice, not a real measurement." } }
+      }
+    },
+    "まっすぐ歩くと約 %lld 分" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "About %lld min on foot in a straight line" } }
+      }
+    },
+    "まもなく花火が上がります" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A firework is about to go up" } }
+      }
+    },
+    "マイクの音量" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Microphone level" } }
+      }
+    },
+    "例: 夏まつり花火大会" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "e.g. Summer fireworks festival" } }
+      }
+    },
+    "保存" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Save" } }
+      }
+    },
+    "光ってから %@ で音が届きました。続けて測ると、より確かになります。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The bang arrived %@ after the flash. Keep measuring for a surer result." } }
+      }
+    },
+    "前の花火と同じ距離なら、あと約 %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "About %@ to go if it’s as far as the others" } }
+      }
+    },
+    "単発の花火をねらう" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pick single bursts" } }
+      }
+    },
+    "名前をつける" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Name it" } }
+      }
+    },
+    "地上からの高さ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Above ground" } }
+      }
+    },
+    "手すりや三脚で支えると、方向が安定します" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Rest it on a railing or tripod for a stable direction" } }
+      }
+    },
+    "拍手やスピーカーの音を爆発音と間違えにくくなります" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clapping and loudspeakers can be mistaken for a bang" } }
+      }
+    },
+    "本番では、花火が開くあたりにカメラを向けて待ちます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "At a real show, point the camera where the fireworks open and wait." } }
+      }
+    },
+    "水平距離" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Horizontal distance" } }
+      }
+    },
+    "測定のしくみと、うまく測るコツ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "How it works, and tips for good results" } }
+      }
+    },
+    "測定の名前" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Name of this measurement" } }
+      }
+    },
+    "発光: %lld / 爆発音: %lld" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Flashes: %1$lld / bangs: %2$lld" } }
+      }
+    },
+    "目線からの高さ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Above eye level" } }
+      }
+    },
+    "結果を見て保存する" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "See result and save" } }
+      }
+    },
+    "練習" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Practice" } }
+      }
+    },
+    "練習してみる" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Try a practice run" } }
+      }
+    },
+    "練習を終える" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "End practice" } }
+      }
+    },
+    "花火がなくても、模擬の花火で測定の流れを試せます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No fireworks needed: measure a few simulated ones." } }
+      }
+    },
+    "花火ではない光や音を拾ったときに使います。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Use this when a light or sound that wasn’t a firework was picked up." } }
+      }
+    },
+    "詳細な誤差情報（プレミアム）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Detailed error figures (Premium)" } }
+      }
+    },
+    "距離や高さがどう表示されるか確認できます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "See how distance and height are shown." } }
+      }
+    },
+    "連発より、間をおいて上がる花火が向いています" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Well-spaced fireworks work better than rapid volleys" } }
+      }
+    },
+    "除く" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove" } }
+      }
+    },
+    "静かな場所で測る" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Measure somewhere quiet" } }
+      }
+    },
     "%lld 発目" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Burst %lld" } }
@@ -19,11 +204,6 @@
     "iPhone をゆっくり動かしてから、もう一度お試しください。測定した花火は残っています。" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Move the iPhone around slowly, then try again. The bursts you measured are still here." } }
-      }
-    },
-    "「結果を見る」から保存できます。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "You can save it from “See result”." } }
       }
     },
     "いまの花火までの距離" : {
@@ -221,16 +401,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Distance to the fireworks (typical)" } }
       }
     },
-    "選ぶと、その花火の結果を表示します。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose one to see its result." } }
-      }
-    },
-    "音の遅れ %@。続けて測るほど、結果が確かになります。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sound delay %@. The more bursts you measure, the surer the result." } }
-      }
-    },
     "高さ 約 %@・光と音から推定" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Height ≈ %@ · estimated from light and sound" } }
@@ -289,16 +459,6 @@
     "発光と爆発音のペアが見つかりませんでした。カメラを花火に向けてもう一度お試しください。" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "No flash-and-blast pair was found. Point the camera at the fireworks and try again." } }
-      }
-    },
-    "発光" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Flash" } }
-      }
-    },
-    "爆発音" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Blast" } }
       }
     },
     "音声フレーム: %lld" : {
@@ -781,11 +941,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "See all" } }
       }
     },
-    "測定するとどんな結果が出るか、サンプルで確認できます。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "See a sample of what a measurement gives you." } }
-      }
-    },
     "サンプル結果を見る" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "View sample result" } }
@@ -794,11 +949,6 @@
     "使い方" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "How it works" } }
-      }
-    },
-    "測定のしくみとコツ" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "How measuring works, with tips" } }
       }
     },
     "標高は数字で入力してください。" : {
@@ -951,16 +1101,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Main uncertainty: %@" } }
       }
     },
-    "高さ（観測点から）" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Height (from you)" } }
-      }
-    },
-    "高さ（地上から）" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Height (above ground)" } }
-      }
-    },
     "音が届くまで" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Sound delay" } }
@@ -999,11 +1139,6 @@
     "計算の試行回数" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Simulation runs" } }
-      }
-    },
-    "プレミアムで表示" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show with Premium" } }
       }
     },
     "これはサンプルです。実際の測定結果ではありません。" : {
@@ -1074,16 +1209,6 @@
     "推定エンジン" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimation engine" } }
-      }
-    },
-    "あなた" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "You" } }
-      }
-    },
-    "水平距離 約 %@" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ground distance ≈ %@" } }
       }
     }
   },

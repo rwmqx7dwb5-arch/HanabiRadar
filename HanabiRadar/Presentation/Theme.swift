@@ -1,20 +1,23 @@
 import SwiftUI
 import HanabiCore
 
-/// Shared look of the app: a night sky, translucent cards and warm firework accents. The app
-/// is used outdoors in the dark, so it is dark-only (set once in `RootView`).
+/// Shared look of the app: a dark blue night with the warm glow of fireworks near the horizon.
+/// The app is used outdoors in the dark, so it is dark-only (set once in `RootView`). The accents
+/// carry meaning: ember is light and the main action, rose is sound, sky is where you stand.
 enum Theme {
-    static let nightTop = Color(red: 0.04, green: 0.04, blue: 0.13)
-    static let nightBottom = Color(red: 0.17, green: 0.08, blue: 0.27)
+    static let nightTop = Color(red: 0.02, green: 0.03, blue: 0.08)
+    static let nightBottom = Color(red: 0.06, green: 0.10, blue: 0.20)
+    /// The last light over the horizon, as on the app icon.
+    static let dusk = Color(red: 0.80, green: 0.30, blue: 0.62)
     /// Text on top of the bright primary button.
-    static let ink = Color(red: 0.10, green: 0.05, blue: 0.14)
+    static let ink = Color(red: 0.11, green: 0.07, blue: 0.02)
 
-    static let ember = Color(red: 1.00, green: 0.76, blue: 0.38)
-    static let rose = Color(red: 1.00, green: 0.50, blue: 0.67)
+    static let ember = Color(red: 1.00, green: 0.75, blue: 0.35)
+    static let rose = Color(red: 1.00, green: 0.45, blue: 0.50)
     static let sky = Color(red: 0.50, green: 0.78, blue: 1.00)
 
     /// Opaque, so the stars behind a card never speckle its text.
-    static let cardFill = Color(red: 0.16, green: 0.13, blue: 0.25)
+    static let cardFill = Color(red: 0.09, green: 0.12, blue: 0.20)
     static let cardStroke = Color.white.opacity(0.10)
     static let cornerRadius: CGFloat = 20
 }
@@ -24,6 +27,11 @@ struct NightBackground: View {
     var body: some View {
         LinearGradient(
             colors: [Theme.nightTop, Theme.nightBottom], startPoint: .top, endPoint: .bottom
+        )
+        .overlay(
+            RadialGradient(
+                colors: [Theme.dusk.opacity(0.20), .clear], center: .bottom, startRadius: 0, endRadius: 420
+            )
         )
         .overlay(Stars())
         .ignoresSafeArea()
@@ -86,9 +94,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         @ViewBuilder
         private var fill: some View {
             if isEnabled {
-                Capsule().fill(
-                    LinearGradient(colors: [Theme.ember, Theme.rose], startPoint: .leading, endPoint: .trailing)
-                )
+                Capsule().fill(Theme.ember)
             } else {
                 Capsule().fill(Color.white.opacity(0.15))
             }
@@ -145,6 +151,28 @@ struct ValueRow: View {
     }
 }
 
+/// A small figure with its name above it, e.g. "Height / 618 m".
+struct MetricTile: View {
+    let label: LocalizedStringKey
+    let value: String
+
+    init(_ label: LocalizedStringKey, _ value: String) {
+        self.label = label
+        self.value = value
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Text(verbatim: value)
+                .font(.title3.weight(.semibold))
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A supporting action next to a primary one.
 struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -161,7 +189,7 @@ struct SecondaryButtonStyle: ButtonStyle {
 }
 
 extension View {
-    /// A translucent rounded panel spanning the available width.
+    /// A rounded panel spanning the available width.
     func cardStyle() -> some View {
         padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)

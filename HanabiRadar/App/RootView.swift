@@ -32,7 +32,7 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .tint(Theme.ember)
         .fullScreenCover(isPresented: $showingOnboarding, onDismiss: configureAds) {
-            GuideView(finishTitle: "はじめる") {
+            GuideView(isOnboarding: true) {
                 onboardingCompleted = true
                 showingOnboarding = false
             }

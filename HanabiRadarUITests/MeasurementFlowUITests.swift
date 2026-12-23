@@ -15,9 +15,9 @@ final class MeasurementFlowUITests: XCTestCase {
         super.tearDown()
     }
 
-    private func launch(_ arguments: [String] = []) -> XCUIApplication {
+    private func launch(_ arguments: [String] = [], language: String = "ja") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-uitest", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + arguments
+        app.launchArguments = ["-uitest", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ja" ? "ja_JP" : "en_US"] + arguments
         app.launch()
         return app
     }
@@ -60,13 +60,27 @@ final class MeasurementFlowUITests: XCTestCase {
         analyze.tap()
         XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
         snapshot("13-result")
-        XCTAssertTrue(app.scrollTo("burst-row-1").exists, "every measured burst is listed")
-        app.byID("burst-row-1").tap()
-        snapshot("14-result-bursts")
+        XCTAssertTrue(app.byID("burst-row-3").exists, "every measured burst is listed")
+        app.byID("burst-row-3").tap()
+
+        // A false detection can be taken out before saving.
+        app.byID("burst-menu").tap()
+        app.buttons["この花火を除く"].firstMatch.tap()
+        let confirm = app.buttons["除く"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        snapshot("14-result-exclude")
+        confirm.tap()
+        XCTAssertTrue(app.byID("burst-row-3").waitForNonExistence(timeout: 5))
 
         app.byID("save-to-history").tap()
         let finish = app.byID("finish-measurement")
         XCTAssertTrue(finish.waitForExistence(timeout: 10))
+        app.byID("name-session").tap()
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Sumida River")
+        app.alerts.buttons["保存"].firstMatch.tap()
         finish.tap()
 
         let latest = app.scrollTo("latest-session")
@@ -74,10 +88,44 @@ final class MeasurementFlowUITests: XCTestCase {
         snapshot("15-home-with-session")
         latest.tap()
         XCTAssertTrue(app.byID("session-detail").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Sumida River"].exists, "the session carries its name")
         snapshot("16-session-detail")
         app.openTab(.history)
         XCTAssertTrue(app.byID("history-view").waitForExistence(timeout: 10))
         snapshot("17-history")
+    }
+
+    func testPracticeNeedsNoFireworksAndSavesNothing() {
+        let app = launch()
+        XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 30))
+        app.scrollTo("go-practice").tap()
+        XCTAssertTrue(app.byID("practice-badge").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.byID("sound-count-up").waitForExistence(timeout: 20))
+        snapshot("21-practice-counting")
+        let analyze = app.byID("analyze-button")
+        XCTAssertTrue(analyze.waitForExistence(timeout: 20))
+        // The second firework: the count-up now knows when to expect the bang.
+        XCTAssertTrue(app.byID("sound-count-up").waitForExistence(timeout: 20))
+        snapshot("22-practice-second")
+        analyze.tap()
+        XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
+        XCTAssertFalse(app.byID("save-to-history").exists)
+        snapshot("23-practice-result")
+        app.byID("finish-practice").tap()
+        XCTAssertTrue(app.byID("go-practice").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.byID("latest-session").exists, "practice leaves no trace")
+    }
+
+    func testEnglishScreens() {
+        let app = launch(["-demo-capture"], language: "en")
+        XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 30))
+        snapshot("40-en-home")
+        app.byID("go-measurement").tap()
+        XCTAssertTrue(app.byID("live-distance").waitForExistence(timeout: 30))
+        snapshot("41-en-measure")
+        app.byID("analyze-button").tap()
+        XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
+        snapshot("42-en-result")
     }
 
     func testScreenshotsOfTheOtherScreens() {
@@ -87,6 +135,9 @@ final class MeasurementFlowUITests: XCTestCase {
         app.scrollTo("go-result").tap()
         XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 15))
         snapshot("02-sample")
+        app.buttons["上から"].firstMatch.tap()
+        snapshot("02-sample-above")
+        app.scrollTo("result-numbers").tap()
         app.swipeUp()
         snapshot("03-sample-middle")
         app.swipeUp()
@@ -94,6 +145,16 @@ final class MeasurementFlowUITests: XCTestCase {
         app.openTab(.history)
         snapshot("05-history-empty")
         app.openTab(.settings)
+        app.buttons["使い方"].firstMatch.tap()
+        let next = app.byID("guide-next")
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        for _ in 1...3 {
+            next.tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        snapshot("08-guide-tips")
+        next.tap()
+        XCTAssertTrue(next.waitForNonExistence(timeout: 10))
         snapshot("06-settings")
         app.byID("go-purchase").tap()
         XCTAssertTrue(app.byID("purchase-view").waitForExistence(timeout: 10))

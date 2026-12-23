@@ -21,14 +21,9 @@ enum DemoEstimate {
             burst(id: 3, azimuth: 47, elevation: 18, delay: 4.05, pairing: 0.72),
             burst(id: 4, azimuth: 44, elevation: 27, delay: 4.30, pairing: 0.55),
         ]
-        let summary = SessionAggregator().summarize(bursts.map { burst in
-            SessionBurst(
-                id: "\(burst.id)", subpoint: burst.estimate.subpoint, confidence: burst.uncertainty.confidence,
-                lineOfSightDistance: burst.estimate.lineOfSightDistance, burstAltitude: burst.estimate.burst.altitude
-            )
-        })
         return SessionAnalyzer.Result(
-            bursts: bursts, bestBurstID: 2, observer: observer, summary: summary, temperatureCelsius: 26
+            bursts: bursts, bestBurstID: 2, observer: observer,
+            summary: SessionAnalyzer.summarize(bursts), temperatureCelsius: 26
         )
     }()
 
@@ -53,6 +48,9 @@ enum DemoEstimate {
                 frameRate: 60, pairingConfidence: pairing, sampleCount: 400
             )
         )
-        return SessionAnalyzer.Burst(id: id, estimate: estimate, uncertainty: uncertainty)
+        return SessionAnalyzer.Burst(
+            id: id, estimate: estimate, uncertainty: uncertainty,
+            clusterWeight: uncertainty.confidence, flashSeconds: Double(id)
+        )
     }
 }

@@ -45,6 +45,39 @@ final class LiveMeasurementsTests: XCTestCase {
         XCTAssertNil(live.pendingFlashSeconds)
     }
 
+    func testARemovedBurstDisappearsWithoutChangingTheOthers() {
+        let flashes = [flash(10), flash(20), flash(30)]
+        let bangs = [bang(13), bang(23.1), bang(32.9)]
+        let live = LiveMeasurements.resolve(
+            flashes: flashes, transients: bangs, nowSeconds: 33, excludedFlashes: [20]
+        )
+        XCTAssertEqual(live.measured.map(\.flashSeconds), [10, 30])
+        XCTAssertEqual(live.measured.map(\.id), [1, 2])
+        XCTAssertNil(live.pendingFlashSeconds)
+
+        let last = LiveMeasurements.resolve(
+            flashes: flashes, transients: bangs, nowSeconds: 33, excludedFlashes: [30]
+        )
+        XCTAssertNil(last.pendingFlashSeconds, "a removed burst must not start counting up again")
+    }
+
+    func testUsualDelayIsTheMedianSoFar() {
+        XCTAssertNil(LiveMeasurements().usualDelaySeconds)
+        let live = LiveMeasurements.resolve(
+            flashes: [flash(10), flash(20), flash(30)], transients: [bang(13), bang(23.2), bang(33.1)], nowSeconds: 34
+        )
+        XCTAssertEqual(live.usualDelaySeconds ?? 0, 3.1, accuracy: 1e-6)
+    }
+
+    func testSoundTrackHoldsWhatItShows() {
+        XCTAssertEqual(SoundTrackScale.outerMeters(farthestMeters: 0, metric: true), 1000)
+        XCTAssertEqual(SoundTrackScale.outerMeters(farthestMeters: 1100, metric: true), 2000)
+        for meters in stride(from: 0.0, through: 15_000, by: 250) {
+            XCTAssertGreaterThanOrEqual(SoundTrackScale.outerMeters(farthestMeters: meters, metric: true), meters)
+            XCTAssertGreaterThanOrEqual(SoundTrackScale.outerMeters(farthestMeters: meters, metric: false), meters)
+        }
+    }
+
     func testAudioLevelIsBounded() {
         XCTAssertEqual(AudioLevel.normalized(energy: 0), 0)
         XCTAssertEqual(AudioLevel.normalized(energy: 1), 1)

@@ -7,19 +7,23 @@ public struct DetectedSighting: Sendable {
     public var flashConfidence: Double
     public var audioConfidence: Double
     public var echoProbability: Double
+    /// Onset of the flash on the capture clock; identifies the burst within its session.
+    public var flashSeconds: Double
 
     public init(
         sighting: BurstSolver.Sighting,
         pairingConfidence: Double,
         flashConfidence: Double,
         audioConfidence: Double,
-        echoProbability: Double
+        echoProbability: Double,
+        flashSeconds: Double
     ) {
         self.sighting = sighting
         self.pairingConfidence = pairingConfidence
         self.flashConfidence = flashConfidence
         self.audioConfidence = audioConfidence
         self.echoProbability = echoProbability
+        self.flashSeconds = flashSeconds
     }
 }
 
@@ -103,7 +107,8 @@ public struct BurstPipeline: Sendable {
                 pairingConfidence: pairing.pairingConfidence,
                 flashConfidence: pairing.flash.visualConfidence,
                 audioConfidence: pairing.audio.transientConfidence,
-                echoProbability: pairing.audio.echoProbability
+                echoProbability: pairing.audio.echoProbability,
+                flashSeconds: pairing.flash.onsetTime.seconds
             ))
         }
         return sightings

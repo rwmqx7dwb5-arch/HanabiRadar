@@ -11,9 +11,13 @@ struct SessionAnalyzer {
     /// One burst of the session with its error bars.
     struct Burst: Identifiable {
         /// 1-based position in the session.
-        let id: Int
+        var id: Int
         var estimate: BurstEstimate
         var uncertainty: UncertaintyResult
+        /// Weight of this burst when the launch area is estimated.
+        var clusterWeight: Double
+        /// Onset of its flash on the capture clock, which identifies it across analyses.
+        var flashSeconds: Double
 
         var summary: BurstSummary { BurstSummary(id: id, estimate: estimate, uncertainty: uncertainty) }
     }
@@ -39,6 +43,32 @@ struct SessionAnalyzer {
         /// The air temperature at the observer used for the sound speed (a fixed fallback
         /// value when `weatherLive` is false).
         var temperatureCelsius: Double
+
+        /// The same session without one burst, e.g. a car headlight taken for a firework. The
+        /// rest keep their estimates and are renumbered. The last burst can't be removed.
+        func removing(burstID: Int) -> Result {
+            var kept = bursts.filter { $0.id != burstID }
+            guard !kept.isEmpty, kept.count < bursts.count else { return self }
+            let previousBest = bestBurstID
+            let newBest = kept.firstIndex { $0.id == previousBest }
+                ?? kept.indices.max { kept[$0].uncertainty.confidence < kept[$1].uncertainty.confidence }
+                ?? 0
+            for index in kept.indices { kept[index].id = index + 1 }
+            var copy = self
+            copy.bursts = kept
+            copy.bestBurstID = newBest + 1
+            copy.summary = SessionAnalyzer.summarize(kept)
+            return copy
+        }
+    }
+
+    static func summarize(_ bursts: [Burst]) -> SessionSummary {
+        SessionAggregator().summarize(bursts.map { burst in
+            SessionBurst(
+                id: "\(burst.id)", subpoint: burst.estimate.subpoint, confidence: burst.clusterWeight,
+                lineOfSightDistance: burst.estimate.lineOfSightDistance, burstAltitude: burst.estimate.burst.altitude
+            )
+        })
     }
 
     /// Live conditions used to size the error bars honestly (§14): the observer's weather
@@ -61,12 +91,13 @@ struct SessionAnalyzer {
         conditions: Conditions,
         cameraToDevice: Quaternion = .identity,
         elevationProvider: ElevationProviding? = nil,
-        weatherProvider: WeatherConditionsProviding? = nil
+        weatherProvider: WeatherConditionsProviding? = nil,
+        excludedFlashes: Set<Double> = []
     ) async -> Result? {
         let sightings = BurstPipeline().sightings(
             flashes: flashes, transients: transients, timeline: timeline, intrinsics: intrinsics,
             cameraToDevice: cameraToDevice
-        )
+        ).filter { !excludedFlashes.contains($0.flashSeconds) }
         guard sightings.isEmpty == false else { return nil }
 
         let solver = BurstSolver()
@@ -94,7 +125,6 @@ struct SessionAnalyzer {
         let deadline = Date().addingTimeInterval(Self.lookupBudgetSeconds)
 
         var bursts: [Burst] = []
-        var sessionBursts: [SessionBurst] = []
         for index in order {
             let detected = sightings[index]
             let hasTime = Date() < deadline
@@ -120,20 +150,17 @@ struct SessionAnalyzer {
                     pairingConfidence: detected.pairingConfidence
                 )
             )
-            bursts.append(Burst(id: index + 1, estimate: estimate, uncertainty: uncertainty))
-            sessionBursts.append(SessionBurst(
-                id: "\(index)",
-                subpoint: estimate.subpoint,
-                confidence: burstConfidence(detected),
-                lineOfSightDistance: estimate.lineOfSightDistance,
-                burstAltitude: estimate.burst.altitude
+            bursts.append(Burst(
+                id: index + 1, estimate: estimate, uncertainty: uncertainty,
+                clusterWeight: burstConfidence(detected), flashSeconds: detected.flashSeconds
             ))
         }
+        bursts.sort { $0.id < $1.id }
         return Result(
-            bursts: bursts.sorted { $0.id < $1.id },
+            bursts: bursts,
             bestBurstID: bestIndex + 1,
             observer: sightings[bestIndex].sighting.observer,
-            summary: SessionAggregator().summarize(sessionBursts),
+            summary: Self.summarize(bursts),
             weatherLive: weatherLive,
             temperatureCelsius: observerWeather.temperatureCelsius
         )

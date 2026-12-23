@@ -119,8 +119,17 @@ struct SessionRow: View {
                 .frame(width: 48, height: 48)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(session.startedAt, format: dateFormat)
-                    .font(.headline)
+                if let title = session.title {
+                    Text(verbatim: title)
+                        .font(.headline)
+                        .lineLimit(2)
+                    Text(session.startedAt, format: dateFormat)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(session.startedAt, format: dateFormat)
+                        .font(.headline)
+                }
                 Text("花火 \(session.usedBurstCount) 発")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

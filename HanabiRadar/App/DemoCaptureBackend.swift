@@ -3,8 +3,8 @@ import HanabiCore
 import HanabiCapture
 
 /// Plays a short scripted fireworks show through the real detectors, so the whole measuring
-/// flow (live distance, analysis, saving) can be driven by UI tests without a camera.
-/// Only used with `-uitest -demo-capture`.
+/// flow (live distance, analysis, saving) works without a camera or fireworks. Used by the
+/// practice mode and by UI tests (`-uitest -demo-capture`).
 final class DemoCaptureBackend: UnifiedCaptureBackend, @unchecked Sendable {
     /// (flash time, delay until its bang), in seconds.
     static let show: [(flash: Double, delay: Double)] = [(3, 3.2), (8, 3.35), (13, 3.1)]

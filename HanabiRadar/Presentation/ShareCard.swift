@@ -47,6 +47,43 @@ struct ShareCard: View {
     }
 }
 
+/// Shares one burst as a picture with a line of text, or just the text until the picture is drawn.
+struct ShareResultButton: View {
+    let summary: BurstSummary
+    let metric: Bool
+
+    @State private var image: Image?
+
+    private struct Key: Equatable {
+        var summary: BurstSummary
+        var metric: Bool
+    }
+
+    var body: some View {
+        Group {
+            let text = Formatting.shareText(summary: summary, metric: metric)
+            if let image {
+                ShareLink(
+                    item: image, message: Text(verbatim: text),
+                    preview: SharePreview(Text(verbatim: "Hanabi Radar"), image: image)
+                ) {
+                    label
+                }
+            } else {
+                ShareLink(item: text) { label }
+            }
+        }
+        .accessibilityIdentifier("share-result")
+        .task(id: Key(summary: summary, metric: metric)) {
+            image = ShareCard(summary: summary, metric: metric).rendered()
+        }
+    }
+
+    private var label: some View {
+        Label("結果を共有", systemImage: "square.and.arrow.up")
+    }
+}
+
 #Preview {
     ShareCard(summary: DemoEstimate.session.best.summary, metric: true)
 }
