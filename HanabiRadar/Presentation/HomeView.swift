@@ -212,7 +212,7 @@ private struct MenuTile: View {
             Image(systemName: symbol)
                 .font(.title2)
                 .foregroundStyle(Theme.ember)
-                .padding(.bottom, 4)
+                .frame(minHeight: 32)       // symbols differ in height; the titles should line up
                 .accessibilityHidden(true)
             Text(title)
                 .font(.headline)

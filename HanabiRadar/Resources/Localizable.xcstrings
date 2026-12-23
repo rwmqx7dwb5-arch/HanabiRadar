@@ -58,7 +58,7 @@
     },
     "しくみと測るコツ" : {
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "How it works, and tips" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The idea, and good tips" } }
       }
     },
     "この測定を削除しますか？" : {
