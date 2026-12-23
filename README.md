@@ -31,7 +31,7 @@ SwiftData、StoreKit、広告などのApple依存層は後続で構築します�
 | WeatherKit 実アダプタ（app 側 `WeatherKitProvider`） | **CIビルド緑（実行は entitlement+実機=所有者側）** |
 | 測定への気象結線（観測点の実測気象＋Apple帰属表示・失敗時フォールバック） | **実装済み・要CI**（`SessionAnalyzerTests`・実取得は entitlement+実機=所有者側） |
 | DEM 標高アダプタ（国土地理院 標高API既定＋Open-Meteo 海外フォールバック〔既定OFF〕＋キャッシュ） | **実装済み・要CI**（`ElevationProvidersTests`・実ネットワークは未検証） |
-| SwiftUI 画面（測定・結果・地図・履歴・設定・購入） | 骨組み＋結果/地図/履歴/設定デモ（`ResultView`/`BurstMapView`/`HistoryView`/`SettingsView`・単位切替が全画面反映）・**CIビルド＋単体＋UIスモーク緑** |
+| SwiftUI 画面（測定・結果・地図・履歴・設定・購入） | **実装済み・要CI**（ホーム `HomeView` を起点に測定→結果→地図、履歴→詳細、設定→購入。共通デザインは `Theme`、初回ガイドは `GuideView`、単位切替は全画面反映） |
 | SwiftData 永続化（セッション要約＋無料枠保持上限）／履歴画面 | **実装済み・要CI（`SessionStore`＋`SessionStoreTests` インメモリ検証／`HistoryView` デモ・UIスモーク）** |
 | エクスポート（CSV/JSON/GeoJSON） | **実装済み・要CI（`SessionExporter`＋`SessionExporterTests`・GeoJSONは[経度,緯度]順）** |
 | 地図表示（結果画面からの導線）/ エクスポート共有UI（履歴）/ ModelContainer 結線 | **実装済み・要CI**（結果画面の「地図で見る」→`BurstMapView`、履歴の書き出しメニュー〔CSV/JSON/GeoJSON〕、`HanabiRadarApp` で結線済み） |

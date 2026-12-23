@@ -1,6 +1,11 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "向き %@ ・ 仰角 %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Aiming %@ · elevation %@" } }
+      }
+    },
     "観測地点を選ぶ" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose observer location" } }
@@ -31,11 +36,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Observer location: set (change)" } }
       }
     },
-    "履歴へ" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "History" } }
-      }
-    },
     "履歴に保存" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Save to history" } }
@@ -59,11 +59,6 @@
     "解析中…" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Analyzing…" } }
-      }
-    },
-    "完了" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } }
       }
     },
     "花火を検出できませんでした" : {
@@ -99,16 +94,6 @@
     "最大輝度: %lld％" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Peak brightness: %lld%%" } }
-      }
-    },
-    "花火へカメラを向けて待ちます。発光と爆発音を自動で検出します。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Point the camera at the fireworks and wait. The flash and blast are detected automatically." } }
-      }
-    },
-    "カメラプレビュー（実機で表示）" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Camera preview (shown on device)" } }
       }
     },
     "診断" : {
@@ -171,11 +156,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Weather data" } }
       }
     },
-    "音速補正のため、観測地点の現在の気象条件を Apple WeatherKit から取得します。取得時刻とデータ提供元は結果にも併記します。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "For sound-speed correction, current conditions at the observation point are fetched from Apple WeatherKit. The fetch time and data source are also shown with the result." } }
-      }
-    },
     "データソース" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Data sources" } }
@@ -206,16 +186,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "To measure fireworks, please allow camera access." } }
       }
     },
-    "マイクがないため距離は測れません。方向のみ記録します。設定でマイクを許可すると距離も測れます。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Without a microphone, distance can't be measured — only direction is recorded. Enable the microphone in Settings to measure distance too." } }
-      }
-    },
-    "現在地がないため緯度・経度は算出できません。距離と方向は測れます。設定で位置情報を許可してください。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Without location, latitude/longitude can't be computed — distance and direction still work. Enable location in Settings." } }
-      }
-    },
     "端末の姿勢を取得できないため方向を算出できません。" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "The device's orientation isn't available, so direction can't be computed." } }
@@ -231,19 +201,9 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "95% range" } }
       }
     },
-    "AV状態: %@" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "A/V state: %@" } }
-      }
-    },
     "この操作は取り消せません。" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "This action cannot be undone." } }
-      }
-    },
-    "この画面は骨組みです。測定・結果・地図・履歴のUIは後続で実装します。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "This is a skeleton screen. The measurement, result, map, and history UI arrive in later increments." } }
       }
     },
     "すべての履歴を削除" : {
@@ -256,24 +216,9 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete all history?" } }
       }
     },
-    "エラー" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Error" } }
-      }
-    },
     "キャンセル" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Cancel" } }
-      }
-    },
-    "サンプル推定 (デモ)" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sample estimate (demo)" } }
-      }
-    },
-    "プレビュー" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Preview" } }
       }
     },
     "プライバシー" : {
@@ -286,11 +231,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Video frames: %lld" } }
       }
     },
-    "音声サンプル: %lld" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Audio samples: %lld" } }
-      }
-    },
     "姿勢: %lld / 位置: %lld" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Attitude: %lld / Location: %lld" } }
@@ -301,44 +241,14 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Preparing" } }
       }
     },
-    "開始中" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Starting" } }
-      }
-    },
-    "測定可能" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ready" } }
-      }
-    },
-    "停止" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopped" } }
-      }
-    },
     "測定" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Measure" } }
       }
     },
-    "測定 %lld/%lld 発 ・ 推定区域 %lld 箇所" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured %lld/%lld · %lld launch area(s)" } }
-      }
-    },
-    "代表距離 約 %@" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Representative distance ≈ %@" } }
-      }
-    },
     "半径約 %@" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "radius ≈ %@" } }
-      }
-    },
-    "花火へカメラを向けて待つ操作に対応予定（現在は取得基盤の骨組み）。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Point the camera at the fireworks and wait — coming soon (this is the capture-foundation skeleton)." } }
       }
     },
     "花火を測定すると、ここにセッションが保存されます。" : {
@@ -356,19 +266,9 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "No history yet" } }
       }
     },
-    "履歴（デモ）へ" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "History (demo)" } }
-      }
-    },
     "地図" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Map" } }
-      }
-    },
-    "地図（デモ）へ" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Map (demo)" } }
       }
     },
     "設定" : {
@@ -376,44 +276,9 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Settings" } }
       }
     },
-    "設定へ" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Go to Settings" } }
-      }
-    },
-    "測定画面へ" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Go to Measurement" } }
-      }
-    },
-    "結果画面（デモ）へ" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Result (demo)" } }
-      }
-    },
-    "結果（デモ）" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Result (demo)" } }
-      }
-    },
     "単位" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Units" } }
-      }
-    },
-    "距離をメートル法 (km/m) で表示" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show distance in metric (km/m)" } }
-      }
-    },
-    "気温を華氏 (°F) で表示" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show temperature in Fahrenheit (°F)" } }
-      }
-    },
-    "計算はすべて端末内で行い、生の映像・音声・正確な位置を外部へ送信しません。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "All calculations run on device; raw video, audio, and precise location are never sent off the device." } }
       }
     },
     "端末内に保存した測定履歴をすべて削除します。" : {
@@ -426,19 +291,9 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete" } }
       }
     },
-    "推定（すべて推定値）" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimate (all values are estimates)" } }
-      }
-    },
     "距離" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Distance" } }
-      }
-    },
-    "高さ" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Height" } }
       }
     },
     "方位" : {
@@ -449,16 +304,6 @@
     "仰角" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Elevation" } }
-      }
-    },
-    "信頼度" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Confidence" } }
-      }
-    },
-    "総合" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Overall" } }
       }
     },
     "主な誤差要因" : {
@@ -491,34 +336,9 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Observation point" } }
       }
     },
-    "爆発地点（推定）" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Burst (estimate)" } }
-      }
-    },
     "直下（推定）" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Subpoint (estimate)" } }
-      }
-    },
-    "高" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "High" } }
-      }
-    },
-    "中" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Medium" } }
-      }
-    },
-    "低" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Low" } }
-      }
-    },
-    "時間差" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Time difference" } }
       }
     },
     "気温" : {
@@ -529,31 +349,6 @@
     "音速" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Sound speed" } }
-      }
-    },
-    "方位精度" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Heading accuracy" } }
-      }
-    },
-    "姿勢" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Attitude" } }
-      }
-    },
-    "GPS水平精度" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "GPS horizontal accuracy" } }
-      }
-    },
-    "GPS垂直精度" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "GPS vertical accuracy" } }
-      }
-    },
-    "対応付け" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pairing" } }
       }
     },
     "プレミアム" : {
@@ -599,26 +394,6 @@
     "購入を復元" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Restore purchase" } }
-      }
-    },
-    "推定エンジンは無料版と同一です。プレミアムは広告・保存・エクスポート・詳細な誤差情報にのみ影響します。価格は購入時に表示されます。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The estimation engine is identical to the free version. Premium only affects ads, saving, export, and detailed uncertainty. The price is shown at purchase." } }
-      }
-    },
-    "確認中…" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Checking…" } }
-      }
-    },
-    "未購入" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not purchased" } }
-      }
-    },
-    "購入済み" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Purchased" } }
       }
     },
     "購入が完了しました。ありがとうございます。" : {
@@ -719,6 +494,436 @@
     "広告のプライバシー設定" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Ad privacy settings" } }
+      }
+    },
+    "はじめる" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Get started" } }
+      }
+    },
+    "閉じる" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Close" } }
+      }
+    },
+    "次へ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Next" } }
+      }
+    },
+    "花火にカメラを向ける" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Point the camera at the fireworks" } }
+      }
+    },
+    "花火が開く場所が画面に入るように iPhone を構え、できるだけ動かさずに待ちます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Frame the part of the sky where the fireworks open, then hold the iPhone as still as you can." } }
+      }
+    },
+    "光と音の差で距離がわかる" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Light and sound reveal the distance" } }
+      }
+    },
+    "音は光よりずっと遅く届きます。発光から爆発音までの時間差で、花火までの距離を推定します。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sound arrives much later than light. The delay between the flash and the bang gives an estimate of how far away the burst is." } }
+      }
+    },
+    "カメラ・マイク・位置情報を使います" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Uses your camera, microphone and location" } }
+      }
+    },
+    "映像と音声は端末内だけで解析し、送信しません。位置の座標は、気温と標高の取得にのみ送信します。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Video and audio are analyzed on your iPhone and never sent. Coordinates are sent only to look up air temperature and ground elevation." } }
+      }
+    },
+    "無料版では最新 %lld 件まで保存されます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The free version keeps your latest %lld sessions." } }
+      }
+    },
+    "花火 %lld 発" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bursts: %lld" } }
+      }
+    },
+    "光と音から、花火までの距離と位置を推定します。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimates how far away fireworks are, and where, from their light and sound." } }
+      }
+    },
+    "測定をはじめる" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Start measuring" } }
+      }
+    },
+    "最近の測定" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Recent measurements" } }
+      }
+    },
+    "すべて見る" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "See all" } }
+      }
+    },
+    "測定するとどんな結果が出るか、サンプルで確認できます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "See a sample of what a measurement gives you." } }
+      }
+    },
+    "サンプル結果を見る" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "View sample result" } }
+      }
+    },
+    "使い方" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "How it works" } }
+      }
+    },
+    "測定のしくみとコツ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "How measuring works, with tips" } }
+      }
+    },
+    "標高は数字で入力してください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter the altitude as a number." } }
+      }
+    },
+    "航空写真" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Satellite" } }
+      }
+    },
+    "オン" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "On" } }
+      }
+    },
+    "オフ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Off" } }
+      }
+    },
+    "全体を表示" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show everything" } }
+      }
+    },
+    "オレンジの円の中に、95%の確率で爆発地点の直下があります。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "There is a 95% chance that the point below the burst lies inside the orange circle." } }
+      }
+    },
+    "誤差が大きいため、地点ではなく範囲だけを表示しています。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The uncertainty is large, so only an area is shown, not a point." } }
+      }
+    },
+    "センサー情報" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sensor readings" } }
+      }
+    },
+    "もう一度試す" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Try again" } }
+      }
+    },
+    "最初から測り直す" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Start over" } }
+      }
+    },
+    "測定できません" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Can’t measure" } }
+      }
+    },
+    "カメラを開始できませんでした" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn’t start the camera" } }
+      }
+    },
+    "音を検出できません" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Can’t detect sound" } }
+      }
+    },
+    "花火にカメラを向けてください" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Point the camera at the fireworks" } }
+      }
+    },
+    "音が届くのを待っています" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for the sound to arrive" } }
+      }
+    },
+    "解析できます" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ready to analyze" } }
+      }
+    },
+    "カメラとマイクを準備しています。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Getting the camera and microphone ready." } }
+      }
+    },
+    "設定でカメラを許可すると測定できます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Allow camera access in Settings to measure." } }
+      }
+    },
+    "ほかのアプリがカメラを使っていないか確認してください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Check that no other app is using the camera." } }
+      }
+    },
+    "距離の推定には爆発音が必要です。設定でマイクを許可してください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The bang is needed to estimate distance. Allow microphone access in Settings." } }
+      }
+    },
+    "発光と爆発音を自動で検出します。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Flashes and bangs are detected automatically." } }
+      }
+    },
+    "そのまま動かさずに待ってください。1 km 先の音は約 3 秒で届きます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keep still. Sound takes about 3 seconds to travel 1 km." } }
+      }
+    },
+    "このまま続けて測ると、打ち上げ区域も推定しやすくなります。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keep measuring more bursts to help estimate the launch area too." } }
+      }
+    },
+    "気象と標高を取得しています。数秒かかることがあります。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking up weather and elevation. This can take a few seconds." } }
+      }
+    },
+    "この結果を保存せずに閉じますか？" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Close without saving this result?" } }
+      }
+    },
+    "保存せずに閉じる" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Close without saving" } }
+      }
+    },
+    "無料版の履歴は最新 %lld 件までです。保存すると最も古い記録が消えます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The free version keeps %lld sessions. Saving this one removes the oldest." } }
+      }
+    },
+    "爆発音を検出できないため、距離と位置を推定できません。設定でマイクを許可してください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bangs can’t be detected, so distance and position can’t be estimated. Allow microphone access in Settings." } }
+      }
+    },
+    "現在地を取得できません。下のボタンから観測地点を地図で指定するか、設定で位置情報を許可してください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your location isn’t available. Set your position on the map with the button below, or allow location access in Settings." } }
+      }
+    },
+    "測定の精度は無料版と同じです。プレミアムは一度の購入で使い続けられ、定期課金はありません。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Measurements are just as accurate in the free version. Premium is a one-time purchase, not a subscription." } }
+      }
+    },
+    "プレミアムを購入（%@）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Buy Premium (%@)" } }
+      }
+    },
+    "結果を共有" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Share result" } }
+      }
+    },
+    "花火までの距離（推定）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Distance to the burst (estimate)" } }
+      }
+    },
+    "95％の範囲: %@ – %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "95%% range: %@ – %@" } }
+      }
+    },
+    "信頼度 %@（%lld％）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Confidence: %@ (%lld%%)" } }
+      }
+    },
+    "主な誤差要因: %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Main uncertainty: %@" } }
+      }
+    },
+    "高さ（観測点から）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Height (from you)" } }
+      }
+    },
+    "高さ（地上から）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Height (above ground)" } }
+      }
+    },
+    "音が届くまで" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sound delay" } }
+      }
+    },
+    "今回の測定全体" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This session" } }
+      }
+    },
+    "推定できた花火" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bursts estimated" } }
+      }
+    },
+    "%lld 発" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld" } }
+      }
+    },
+    "推定打ち上げ区域" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimated launch areas" } }
+      }
+    },
+    "%lld か所" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld" } }
+      }
+    },
+    "上の結果は、最も信頼できる 1 発のものです。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The result above is for the single most reliable burst." } }
+      }
+    },
+    "打ち上げ区域の推定には、同じ場所から上がる花火を何発か続けて測る必要があります。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimating a launch area takes several bursts fired from the same place." } }
+      }
+    },
+    "高度の95%範囲" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "95% altitude range" } }
+      }
+    },
+    "誤差楕円（長径 × 短径）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Error ellipse (long × short axis)" } }
+      }
+    },
+    "計算の試行回数" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Simulation runs" } }
+      }
+    },
+    "プレミアムで表示" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show with Premium" } }
+      }
+    },
+    "これはサンプルです。実際の測定結果ではありません。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This is a sample, not a real measurement." } }
+      }
+    },
+    "代表値（推定）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Typical values (estimate)" } }
+      }
+    },
+    "高さ（海抜）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Height (above sea level)" } }
+      }
+    },
+    "区域の数" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Number of areas" } }
+      }
+    },
+    "最大の区域の半径（95%）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Radius of the largest area (95%)" } }
+      }
+    },
+    "測定の記録" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Measurement details" } }
+      }
+    },
+    "検出した花火" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bursts detected" } }
+      }
+    },
+    "推定に使った花火" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bursts used" } }
+      }
+    },
+    "開始" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Started" } }
+      }
+    },
+    "終了" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ended" } }
+      }
+    },
+    "音速の補正に、観測地点の現在の気象条件を使います。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Current weather at your position is used to correct the speed of sound." } }
+      }
+    },
+    "映像と音声は端末内だけで解析し、送信しません。観測地点の座標は気温の取得のため Apple へ、推定地点の座標は標高の取得のため国土地理院へ送信します。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Video and audio are analyzed on your iPhone and never sent. Your position is sent to Apple to look up the weather, and the estimated burst position is sent to the Geospatial Information Authority of Japan to look up elevation." } }
+      }
+    },
+    "このアプリについて" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "About" } }
+      }
+    },
+    "バージョン" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Version" } }
+      }
+    },
+    "推定エンジン" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimation engine" } }
+      }
+    },
+    "あなた" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You" } }
+      }
+    },
+    "水平距離 約 %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ground distance ≈ %@" } }
       }
     }
   },

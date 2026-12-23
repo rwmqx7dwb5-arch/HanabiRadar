@@ -101,6 +101,68 @@ enum Formatting {
         }
     }
 
+    /// What the user can do about the dominant uncertainty factor next time.
+    static func improvementTip(_ factor: UncertaintyFactor, language: Language = .current) -> String {
+        let ja = language == .ja
+        switch factor {
+        case .timeDifference, .pairing:
+            return ja
+                ? "単発の花火を選んで測ると、光と音の対応がはっきりします。"
+                : "Pick single, well-separated bursts so each flash clearly matches its bang."
+        case .temperature, .soundSpeed:
+            return ja
+                ? "通信できる場所で測ると、現在の気温で音速を補正できます。"
+                : "Measure with a network connection so the current air temperature can correct the speed of sound."
+        case .heading:
+            return ja
+                ? "磁石や金属、車から離れて測ると、方位が安定します。"
+                : "Keep away from magnets, metal and vehicles so the compass stays steady."
+        case .elevationAngle, .attitude:
+            return ja
+                ? "両手や三脚で iPhone を固定し、動かさずに測ってください。"
+                : "Hold the iPhone still with both hands or a tripod."
+        case .gpsHorizontal, .gpsVertical:
+            return ja
+                ? "空が開けた場所でしばらく待つと、現在地の精度が上がります。"
+                : "Wait a little under open sky for a more accurate location."
+        }
+    }
+
+    /// Azimuth with a compass direction, e.g. "北東 45°".
+    static func azimuth(_ degrees: Double, language: Language = .current) -> String {
+        let names = language == .ja
+            ? ["北", "北東", "東", "南東", "南", "南西", "西", "北西"]
+            : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        let wrapped = degrees.truncatingRemainder(dividingBy: 360)
+        let normalized = wrapped < 0 ? wrapped + 360 : wrapped
+        let name = names[Int((normalized / 45).rounded()) % 8]
+        return "\(name) \(Int(normalized.rounded()) % 360)°"
+    }
+
+    /// The flash-to-bang delay implied by the estimate, e.g. "4.0 秒".
+    static func soundDelay(estimate: BurstEstimate, language: Language = .current) -> String {
+        guard estimate.effectiveSoundSpeed > 0 else { return "—" }
+        let seconds = String(format: "%.1f", estimate.lineOfSightDistance / estimate.effectiveSoundSpeed)
+        return language == .ja ? "\(seconds) 秒" : "\(seconds) s"
+    }
+
+    /// Plain text for the share sheet. Leaves out coordinates on purpose, so sharing a result
+    /// never gives away where the user was standing.
+    static func shareText(
+        estimate: BurstEstimate, uncertainty: UncertaintyResult, metric: Bool, language: Language = .current
+    ) -> String {
+        let range = distanceLine(
+            median: uncertainty.distanceMedian, low95: uncertainty.distanceLow95,
+            high95: uncertainty.distanceHigh95, metric: metric, language: language)
+        let height = distance(meters: estimate.heightAboveGround ?? estimate.relativeHeight, metric: metric)
+        if language == .ja {
+            let base = estimate.heightAboveGround == nil ? "観測点から" : "地上から"
+            return "花火までの距離は約 \(range)、高さは\(base)約 \(height)（いずれも推定）— Hanabi Radar"
+        }
+        let base = estimate.heightAboveGround == nil ? "above me" : "above ground"
+        return "Fireworks ≈\(range) away, ≈\(height) \(base) (estimates) — Hanabi Radar"
+    }
+
     /// Temperature formatted in the user's preferred unit (°C default, °F optional).
     static func temperature(celsius: Double, fahrenheit: Bool) -> String {
         fahrenheit

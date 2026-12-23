@@ -20,6 +20,7 @@ final class PurchaseSmokeUITests: XCTestCase {
 
         XCTAssertTrue(element(app, "root-title").waitForExistence(timeout: 30))
 
+        element(app, "go-settings").tap()
         let goButton = element(app, "go-purchase")
         XCTAssertTrue(goButton.waitForExistence(timeout: 10), "Purchase entry should exist")
         goButton.tap()
@@ -30,6 +31,10 @@ final class PurchaseSmokeUITests: XCTestCase {
         )
         XCTAssertTrue(element(app, "buy-premium").waitForExistence(timeout: 10))
         XCTAssertTrue(element(app, "restore-premium").waitForExistence(timeout: 10))
+
+        // The screen must react to a completed purchase (mock store).
+        app.scrollTo("buy-premium").tap()
+        XCTAssertTrue(element(app, "buy-premium").waitForNonExistence(timeout: 10))
         XCTAssertEqual(app.state, .runningForeground)
     }
 }

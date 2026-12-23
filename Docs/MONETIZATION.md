@@ -11,7 +11,7 @@
 | 履歴保存 | 直近 3 セッション（`SessionStore` 保持上限） | 無制限 |
 | 広告 | 履歴/セッション終了に限定・頻度上限 | 表示しない（SDK 初期化もしない） |
 | エクスポート CSV/JSON/GeoJSON | — | 可（`SessionExporter`） |
-| 詳細な誤差情報・比較 | 基本のみ | 詳細 |
+| 詳細な誤差情報（結果画面の誤差楕円・高度範囲・音速など） | 基本のみ | 詳細 |
 
 保持上限は `SessionStore(retentionLimit:)`（無料=3、プレミアム=nil で無制限）。エンジンは共通のため、
 無料版と有料版で `HanabiCore` の呼び出しは一切変えない。
@@ -27,7 +27,7 @@
 - テスト用に `MockPurchaseService`（actor）。`MonetizationTests` で購入→プレミアム化・キャンセル時非プレミアム・
   復元を検証。
 - **購入画面 UI**: `PurchaseView`（`PurchaseViewModel` 経由で `PurchaseService` にバインド）。購入・購入復元・
-  現在のエンティトルメント表示を持ち、価格は StoreKit の購入シートに委ねる（コード非固定）。この画面に広告は出さない。
+  現在のエンティトルメント表示を持ち、価格は StoreKit が返す表示価格を使う（コード非固定・取得できなければ非表示）。この画面に広告は出さない。
   `PurchaseViewModelTests`（購入→プレミアム・キャンセル/失敗は非プレミアム・復元）と UI スモークで検証。
 - ローカル検証用の `.storekit` コンフィグ（[`HanabiRadar.storekit`](../HanabiRadar.storekit)）を同梱（スキームへの結線は Xcode 側）。
 - **所有者側の作業**: App Store Connect での商品登録、署名・実機/サンドボックス検証。

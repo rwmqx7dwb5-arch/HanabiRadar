@@ -1,6 +1,6 @@
 import XCTest
 
-/// Smoke test that the (demo) result map renders in the Simulator.
+/// Smoke test that the result map, reached from the sample result, renders in the Simulator.
 final class MapSmokeUITests: XCTestCase {
 
     override func setUp() {
@@ -12,16 +12,21 @@ final class MapSmokeUITests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    func testNavigateToMapDemoScreen() {
+    func testNavigateFromSampleResultToMap() {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest"]
         app.launch()
 
         XCTAssertTrue(element(app, "root-title").waitForExistence(timeout: 30))
 
-        let goButton = element(app, "go-map")
-        XCTAssertTrue(goButton.waitForExistence(timeout: 10), "Map entry should exist")
-        goButton.tap()
+        let sample = app.scrollTo("go-result")
+        XCTAssertTrue(sample.exists, "Sample result entry should exist")
+        sample.tap()
+        XCTAssertTrue(element(app, "result-view").waitForExistence(timeout: 10))
+
+        let mapLink = app.scrollTo("result-map-link")
+        XCTAssertTrue(mapLink.exists, "The result should link to the map")
+        mapLink.tap()
 
         XCTAssertTrue(
             element(app, "map-view").waitForExistence(timeout: 15),

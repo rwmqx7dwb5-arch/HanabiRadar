@@ -30,6 +30,8 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
     /// Windows the microphone PCM into `AudioFeatureFrame`s. Created lazily once the real
     /// sample rate is known; touched only on `queue` (captureOutput / teardown).
     private var audioExtractor: AudioFeatureExtractor?
+    /// Horizontal field of view of the active format; set in `configure`, before any frame.
+    private var fieldOfViewDegrees = 0.0
 
     func start(_ onEvent: @escaping @Sendable (UnifiedEvent) -> Void) async throws {
         setHandler(onEvent)
@@ -110,6 +112,7 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
             throw CaptureError.unavailable("camera")
         }
         session.addInput(videoInput)
+        fieldOfViewDegrees = Double(camera.activeFormat.videoFieldOfView)
         videoOutput.alwaysDiscardsLateVideoFrames = true
         // Deliver the bi-planar 4:2:0 format so plane 0 is the luma (Y) channel the flash
         // detector reads directly, no color conversion.
@@ -122,9 +125,14 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
             insert(.videoOutput)
             insert(.videoDelegate)
         }
-        if let connection = videoOutput.connection(with: .video),
-           connection.isCameraIntrinsicMatrixDeliverySupported {
-            connection.isCameraIntrinsicMatrixDeliveryEnabled = true
+        if let connection = videoOutput.connection(with: .video) {
+            // `DeviceFrames.backCameraToDevice` assumes the sensor's native, unrotated buffer.
+            if connection.isVideoRotationAngleSupported(0) {
+                connection.videoRotationAngle = 0
+            }
+            if connection.isCameraIntrinsicMatrixDeliverySupported {
+                connection.isCameraIntrinsicMatrixDeliveryEnabled = true
+            }
         }
 
         if let microphone = AVCaptureDevice.default(for: .audio),
@@ -236,7 +244,7 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
         }
         let fullWidth = CVPixelBufferGetWidth(pixelBuffer)
         let fullHeight = CVPixelBufferGetHeight(pixelBuffer)
-        let intrinsics = Self.cameraIntrinsics(from: sampleBuffer, width: fullWidth, height: fullHeight)
+        let intrinsics = cameraIntrinsics(from: sampleBuffer, width: fullWidth, height: fullHeight)
         let luminance = Self.luminance(from: pixelBuffer, time: time)
         return .video(luminance, metadata: FrameMetadata(intrinsics: intrinsics, lensIdentifier: "wide", frameRate: 0))
     }
@@ -273,29 +281,19 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
         return FrameLuminanceExtractor.features(luma: grid, width: cols, height: rows, time: time)
     }
 
-    /// Reads the per-frame camera intrinsic matrix delivered on the sample buffer (enabled
-    /// in `configure`), falling back to zeros when unavailable. The matrix is a column-major
-    /// 3×3 of `Float32`: K = [fx 0 cx; 0 fy cy; 0 0 1].
-    private static func cameraIntrinsics(from sampleBuffer: CMSampleBuffer, width: Int, height: Int) -> CameraIntrinsics {
-        var fx = 0.0, fy = 0.0, cx = 0.0, cy = 0.0
-        if let raw = CMGetAttachment(
+    /// The per-frame camera intrinsic matrix delivered on the sample buffer (enabled in
+    /// `configure`), or an approximation from the lens' field of view when it is missing.
+    private func cameraIntrinsics(from sampleBuffer: CMSampleBuffer, width: Int, height: Int) -> CameraIntrinsics {
+        let raw = CMGetAttachment(
             sampleBuffer,
             key: kCMSampleBufferAttachmentKey_CameraIntrinsicMatrix,
             attachmentModeOut: nil
-        ) as? Data, raw.count >= MemoryLayout<Float32>.stride * 9 {
-            let stride = MemoryLayout<Float32>.stride
-            raw.withUnsafeBytes { buffer in
-                func element(_ i: Int) -> Double {
-                    Double(buffer.loadUnaligned(fromByteOffset: i * stride, as: Float32.self))
-                }
-                // Column-major: fx=[0], fy=[4], cx=[6], cy=[7].
-                fx = element(0); fy = element(4); cx = element(6); cy = element(7)
-            }
-        }
-        return CameraIntrinsics(
-            fx: fx, fy: fy, cx: cx, cy: cy,
-            width: Double(width), height: Double(height)
-        )
+        ) as? Data
+        return raw.flatMap {
+            CameraIntrinsicsReader.parse(matrix: $0, width: Double(width), height: Double(height))
+        } ?? CameraIntrinsicsReader.approximate(
+            horizontalFieldOfViewDegrees: fieldOfViewDegrees, width: Double(width), height: Double(height)
+        ) ?? CameraIntrinsics(fx: 0, fy: 0, cx: 0, cy: 0, width: Double(width), height: Double(height))
     }
 
     private static func emptyLuminance(_ time: CaptureTimestamp) -> FrameLuminanceSample {

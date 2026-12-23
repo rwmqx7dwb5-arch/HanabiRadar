@@ -1,10 +1,11 @@
 import Foundation
+import CoreLocation
 import CoreMotion
 import HanabiCore
 import HanabiCapture
 
-/// Core Motion device-attitude source. Delivers the device attitude quaternion
-/// (relative to the true-north / vertical reference frame) timed by the sample's own
+/// Core Motion device-attitude source. Delivers the device -> East-North-Up rotation
+/// (converted from Core Motion's true-north / vertical reference frame) timed by the sample's own
 /// uptime timestamp. Requires a physical device; on the Simulator it compiles but
 /// produces no updates.
 final class DeviceMotionCaptureService: MotionCaptureService {
@@ -21,10 +22,17 @@ final class DeviceMotionCaptureService: MotionCaptureService {
         queue.name = "app.hanabiradar.motion"
         queue.maxConcurrentOperationCount = 1
         manager.deviceMotionUpdateInterval = 1.0 / 100.0
-        manager.startDeviceMotionUpdates(using: .xTrueNorthZVertical, to: queue) { [weak self] motion, _ in
+        // True north needs a location fix; without permission it never delivers an attitude, so
+        // fall back to magnetic north (the analysis widens the heading error to match).
+        let status = CLLocationManager().authorizationStatus
+        let hasLocation = status == .authorizedWhenInUse || status == .authorizedAlways
+        let frame: CMAttitudeReferenceFrame = hasLocation ? .xTrueNorthZVertical : .xMagneticNorthZVertical
+        manager.startDeviceMotionUpdates(using: frame, to: queue) { [weak self] motion, _ in
             guard let self, let motion else { return }
             let q = motion.attitude.quaternion
-            let attitude = Quaternion(w: q.w, x: q.x, y: q.y, z: q.z)
+            let attitude = DeviceFrames.deviceToENU(
+                trueNorthAttitude: Quaternion(w: q.w, x: q.x, y: q.y, z: q.z)
+            )
             let time = CaptureTimestamp(seconds: motion.timestamp)
             DispatchQueue.main.async {
                 self.sink?.ingest(attitude: Timed(time: time, value: attitude))
