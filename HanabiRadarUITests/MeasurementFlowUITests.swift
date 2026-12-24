@@ -168,7 +168,7 @@ final class MeasurementFlowUITests: XCTestCase {
     }
 
     func testAnUnsavedMeasurementIsOfferedAgain() {
-        let app = launch(["-seed-leftover"])
+        let app = launch(["-seed-leftover", "-demo-capture"])
         XCTAssertTrue(app.byID("open-leftover").waitForExistence(timeout: 30), "it is offered on the home screen")
         snapshot("50-leftover-home")
         app.byID("open-leftover").tap()
@@ -176,8 +176,20 @@ final class MeasurementFlowUITests: XCTestCase {
         snapshot("51-leftover-result")
         app.byID("save-leftover").tap()
         XCTAssertTrue(app.byID("latest-session").waitForExistence(timeout: 15), "it is in the history now")
-        snapshot("52-home-after-leftover")
         XCTAssertFalse(app.byID("open-leftover").exists)
+
+        // With a second measurement the home screen starts to add them up.
+        app.byID("go-measurement").tap()
+        XCTAssertTrue(app.byID("live-distance").waitForExistence(timeout: 30))
+        app.byID("analyze-button").tap()
+        XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
+        app.byID("save-to-history").tap()
+        let finish = app.byID("finish-measurement")
+        XCTAssertTrue(finish.waitForExistence(timeout: 10))
+        finish.tap()
+        XCTAssertTrue(app.byID("latest-session").waitForExistence(timeout: 15))
+        app.swipeUp()
+        snapshot("52-home-records")
     }
 
     func testAnUnsavedMeasurementCanBeDiscarded() {

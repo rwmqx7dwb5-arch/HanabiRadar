@@ -223,6 +223,8 @@ struct ConfidenceBadge: View {
             Image(systemName: ConfidenceStyle.symbol(category))
         }
         .font(.subheadline.weight(.semibold))
+        .lineLimit(1)
+        .fixedSize()
         .foregroundStyle(color)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

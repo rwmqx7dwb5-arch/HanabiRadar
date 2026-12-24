@@ -272,7 +272,7 @@ struct MeasurementView: View {
     // MARK: - Bottom panel
 
     private var controlPanel: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 10) {
             // Left out in landscape, where the panel has no height to spare.
             if showsSoundTrack, verticalSizeClass != .compact {
                 MeasurementSteps(phase: model.phase)
@@ -286,7 +286,7 @@ struct MeasurementView: View {
             }
             actions
         }
-        .padding(18)
+        .padding(14)
         .frame(maxWidth: 520)
         .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 28))
         .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(.white.opacity(0.14)))
@@ -565,33 +565,25 @@ private struct MeasurementSteps: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            step(0, "光", symbol: "sparkle")
-            link(after: 0)
-            step(1, "音", symbol: "ear")
-            link(after: 1)
-            step(2, "距離", symbol: "ruler")
+        HStack(alignment: .top, spacing: 6) {
+            step(0, "光")
+            step(1, "音")
+            step(2, "距離")
         }
         .accessibilityHidden(true)
     }
 
-    private func step(_ index: Int, _ title: LocalizedStringKey, symbol: String) -> some View {
-        let isCurrent = index == current
-        let isDone = index < current
-        return Label(title, systemImage: isDone ? "checkmark" : symbol)
-            .font(.caption.weight(.bold))
-            .lineLimit(1)
-            .fixedSize()
-            .foregroundStyle(isCurrent ? Theme.ink : isDone ? Theme.ember : Color.white.opacity(0.5))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(isCurrent ? Theme.ember : Color.white.opacity(0.08), in: Capsule())
-    }
-
-    private func link(after index: Int) -> some View {
-        Capsule()
-            .fill(index < current ? Theme.ember.opacity(0.7) : Color.white.opacity(0.18))
-            .frame(height: 2)
+    /// A short bar with its name: the panel has to stay low enough to leave the aim point clear.
+    private func step(_ index: Int, _ title: LocalizedStringKey) -> some View {
+        VStack(spacing: 3) {
+            Capsule()
+                .fill(index <= current ? Theme.ember : Color.white.opacity(0.18))
+                .frame(height: 3)
+            Text(title)
+                .font(.caption2.weight(.bold))
+                .lineLimit(1)
+                .foregroundStyle(index == current ? Theme.ember : Color.white.opacity(0.55))
+        }
     }
 }
 
