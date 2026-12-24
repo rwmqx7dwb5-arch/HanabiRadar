@@ -41,7 +41,59 @@ struct ShareCard: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// Draws the card as a picture; nil only if rendering fails.
+}
+
+/// The same for the whole show: every burst in the sky, and its records.
+struct ShowShareCard: View {
+    let bursts: [BurstSummary]
+    let statistics: ShowStatistics
+    let metric: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SkyScene(
+                bursts: bursts, selectedID: statistics.highest.id, metric: metric,
+                camera: SceneViewpoint.overview.camera(for: SceneLayout(bursts: bursts)), showsCompass: false
+            )
+            .frame(width: 360, height: 220)
+            Spacer(minLength: 0)
+            Text("測った花火")
+                .font(.headline)
+                .foregroundStyle(.white.opacity(0.8))
+            Text("\(statistics.count) 発")
+                .font(.system(size: 52, weight: .bold, design: .rounded))
+                .foregroundStyle(Theme.ember)
+            VStack(spacing: 6) {
+                ValueRow("最も高い", length(statistics.highest.heightMeters))
+                if let bloom = statistics.widest?.bloomMeters {
+                    ValueRow("最も大きい", Formatting.roughDistance(meters: bloom, metric: metric))
+                }
+                ValueRow("最も近い", length(statistics.nearest.distanceMeters))
+                ValueRow("最も遠い", length(statistics.farthest.distanceMeters))
+            }
+            .foregroundStyle(.white)
+            .padding(.top, 8)
+            Spacer(minLength: 0)
+            Text("光と音から推定")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.7))
+            Text(verbatim: "Hanabi Radar")
+                .font(.system(.headline, design: .rounded))
+                .foregroundStyle(.white)
+        }
+        .padding(24)
+        .frame(width: 360, height: 500)
+        .background(NightBackground())
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func length(_ meters: Double) -> String {
+        Formatting.distance(meters: meters, metric: metric)
+    }
+}
+
+private extension View {
+    /// Draws a card as a picture; nil only if rendering fails.
     @MainActor
     func rendered() -> Image? {
         let renderer = ImageRenderer(content: self)
@@ -50,43 +102,72 @@ struct ShareCard: View {
     }
 }
 
-/// Shares one burst as a picture with a line of text, or just the text until the picture is drawn.
+/// Shares the chosen burst, or the whole show when there are several, as a picture with a line of
+/// text; just the text until the picture is drawn.
 struct ShareResultButton: View {
     let summary: BurstSummary
+    /// Every burst of the session.
+    let show: [BurstSummary]
     let metric: Bool
 
     @State private var image: Image?
+    @State private var showImage: Image?
 
     private struct Key: Equatable {
-        var summary: BurstSummary
+        var bursts: [BurstSummary]
         var metric: Bool
     }
 
     var body: some View {
         Group {
-            let text = Formatting.shareText(summary: summary, metric: metric)
-            if let image {
-                ShareLink(
-                    item: image, message: Text(verbatim: text),
-                    preview: SharePreview(Text(verbatim: "Hanabi Radar"), image: image)
-                ) {
-                    label
+            if let statistics = ShowStatistics(show) {
+                Menu {
+                    link("この花火を共有", image: image, text: Formatting.shareText(summary: summary, metric: metric))
+                    link("測定全体を共有", image: showImage, text: Formatting.shareText(show: statistics, metric: metric))
+                } label: {
+                    label("結果を共有")
                 }
             } else {
-                ShareLink(item: text) { label }
+                link("結果を共有", image: image, text: Formatting.shareText(summary: summary, metric: metric))
             }
         }
         .accessibilityIdentifier("share-result")
-        .task(id: Key(summary: summary, metric: metric)) {
+        .task(id: Key(bursts: [summary], metric: metric)) {
             image = ShareCard(summary: summary, metric: metric).rendered()
+        }
+        .task(id: Key(bursts: show, metric: metric)) {
+            showImage = ShowStatistics(show).flatMap {
+                ShowShareCard(bursts: show, statistics: $0, metric: metric).rendered()
+            }
         }
     }
 
-    private var label: some View {
-        Label("結果を共有", systemImage: "square.and.arrow.up")
+    @ViewBuilder
+    private func link(_ title: LocalizedStringKey, image: Image?, text: String) -> some View {
+        if let image {
+            ShareLink(
+                item: image, message: Text(verbatim: text),
+                preview: SharePreview(Text(verbatim: "Hanabi Radar"), image: image)
+            ) {
+                label(title)
+            }
+        } else {
+            ShareLink(item: text) { label(title) }
+        }
+    }
+
+    private func label(_ title: LocalizedStringKey) -> some View {
+        Label(title, systemImage: "square.and.arrow.up")
     }
 }
 
 #Preview {
     ShareCard(summary: DemoEstimate.session.best.summary, metric: true)
+}
+
+#Preview("Show") {
+    let bursts = DemoEstimate.session.bursts.map(\.summary)
+    if let statistics = ShowStatistics(bursts) {
+        ShowShareCard(bursts: bursts, statistics: statistics, metric: true)
+    }
 }

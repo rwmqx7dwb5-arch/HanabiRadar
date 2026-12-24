@@ -108,8 +108,7 @@ struct RecoveredSessionView: View {
             .disabled(isWorking)
             .accessibilityIdentifier("save-leftover")
         }
-        .padding()
-        .background(.ultraThinMaterial)
+        .nightBar()
     }
 }
 

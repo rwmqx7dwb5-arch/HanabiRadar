@@ -45,6 +45,17 @@ final class LiveMeasurementsTests: XCTestCase {
         XCTAssertNil(live.pendingFlashSeconds)
     }
 
+    func testAnOverdueBangIsNotWaitedForOnceTheDelayIsKnown() {
+        let flashes = [flash(10), flash(20), flash(30)], bangs = [bang(13), bang(23)]
+        func pending(at now: Double) -> Double? {
+            LiveMeasurements.resolve(flashes: flashes, transients: bangs, nowSeconds: now).pendingFlashSeconds
+        }
+        XCTAssertEqual(pending(at: 35), 30)
+        XCTAssertNil(pending(at: 37), "3 s is usual, so after 6 s it was missed")
+        XCTAssertEqual(LiveMeasurements.patience(delays: [3]), LiveMeasurements.maxWaitSeconds, "one is no pattern")
+        XCTAssertEqual(LiveMeasurements.patience(delays: [25, 26]), LiveMeasurements.maxWaitSeconds)
+    }
+
     func testARemovedBurstDisappearsWithoutChangingTheOthers() {
         let flashes = [flash(10), flash(20), flash(30)]
         let bangs = [bang(13), bang(23.1), bang(32.9)]

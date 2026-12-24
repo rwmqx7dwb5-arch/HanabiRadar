@@ -98,6 +98,17 @@ final class MeasurementFlowUITests: XCTestCase {
         snapshot("16-session-detail-summary")
         app.swipeUp()
         snapshot("16-session-detail-map")
+        // The real launch site is pointed out, compared, and taken back.
+        app.scrollTo("check-site").tap()
+        let confirmSite = app.byID("confirm-known-site")
+        XCTAssertTrue(confirmSite.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 3)       // map tiles
+        snapshot("19-known-site")
+        confirmSite.tap()
+        XCTAssertTrue(app.scrollTo("undo-site-check").waitForExistence(timeout: 10))
+        snapshot("19-site-check")
+        app.byID("undo-site-check").tap()
+        XCTAssertTrue(app.byID("undo-site-check").waitForNonExistence(timeout: 5))
         app.goBack()
         app.openTab(.history)
         XCTAssertTrue(app.byID("history-view").waitForExistence(timeout: 10))

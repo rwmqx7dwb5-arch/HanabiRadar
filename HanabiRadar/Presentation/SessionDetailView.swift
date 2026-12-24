@@ -13,6 +13,7 @@ struct SessionDetailView: View {
     @State private var selectedID: Int?
     @State private var naming = false
     @State private var confirmingDelete = false
+    @State private var choosingSite = false
 
     var body: some View {
         // Decoded once per redraw, not once per use.
@@ -44,7 +45,7 @@ struct SessionDetailView: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let selected {
-                    ShareResultButton(summary: selected, metric: metric)
+                    ShareResultButton(summary: selected, show: bursts, metric: metric)
                 }
                 menu
             }
@@ -55,6 +56,12 @@ struct SessionDetailView: View {
             Button("キャンセル", role: .cancel) {}
         } message: {
             Text("この操作は取り消せません。")
+        }
+        .sheet(isPresented: $choosingSite) {
+            KnownSiteView(
+                observer: session.observer, bursts: session.measuredBursts, sites: session.measuredLaunchSites,
+                chosen: session.knownSite, metric: metric, onConfirm: setKnownSite
+            )
         }
         .sensoryFeedback(.selection, trigger: selectedID)
         .accessibilityIdentifier("session-detail")
@@ -78,6 +85,11 @@ struct SessionDetailView: View {
             Label("その他", systemImage: "ellipsis")
         }
         .accessibilityIdentifier("session-menu")
+    }
+
+    private func setKnownSite(_ site: GeodeticCoordinate?) {
+        withAnimation(.snappy) { session.knownSite = site }
+        try? context.save()
     }
 
     /// Leaves first: this screen must not draw a record that no longer exists.
@@ -116,16 +128,34 @@ struct SessionDetailView: View {
             ShowSummaryCard(statistics: statistics, metric: metric, onSelect: onShow)
         }
         BurstMapCard(model: mapModel(of: selected, sites: sites))
-            .id(selected.id)
+            .id(MapKey(burstID: selected.id, site: session.knownSite))
         if !sites.isEmpty {
             LaunchSiteCard(sites: sites, metric: metric)
+        }
+        SiteCheckCard(
+            check: session.siteCheck, metric: metric,
+            onChoose: { choosingSite = true }, onUndo: { setKnownSite(nil) }
+        )
+    }
+
+    /// What the small map shows; it has to be made anew for each.
+    private struct MapKey: Hashable {
+        let burstID: Int
+        let latitude: Double?
+        let longitude: Double?
+
+        init(burstID: Int, site: GeodeticCoordinate?) {
+            self.burstID = burstID
+            latitude = site?.latitude
+            longitude = site?.longitude
         }
     }
 
     private func mapModel(of burst: BurstSummary, sites: [LaunchSite]) -> BurstMapModel {
-        let observer = GeodeticCoordinate(latitude: session.latitude, longitude: session.longitude)
+        let observer = session.observer
         var model = BurstMapModel.build(observer: observer, summary: burst)
         model.add(sites, observer: observer)
+        if let site = session.knownSite { model.add(knownSite: site) }
         return model
     }
 

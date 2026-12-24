@@ -31,6 +31,10 @@ final class MeasurementSessionRecord {
     var title: String?
     /// The estimated launch sites as JSON. Optional for the same reason.
     var launchSitesData: Data?
+    /// Where the fireworks really went up from, as pointed out by the user. What was measured
+    /// stays untouched, so this can be taken back.
+    var knownSiteLatitude: Double?
+    var knownSiteLongitude: Double?
 
     // swiftlint:disable:next function_parameter_count
     init(
@@ -74,14 +78,54 @@ final class MeasurementSessionRecord {
 
 extension MeasurementSessionRecord {
 
-    /// The individual bursts; empty for records saved by versions that didn't keep them.
+    /// The individual bursts, their direction put right if the launch site is known. Empty for
+    /// records saved by versions that didn't keep them.
     var bursts: [BurstSummary] {
+        let measured = measuredBursts
+        guard let check = siteCheck(of: measured) else { return measured }
+        return measured.map { check.corrected($0) }
+    }
+
+    /// Where the fireworks went up from, put right in the same way.
+    var launchSites: [LaunchSite] {
+        let sites = measuredLaunchSites
+        guard !sites.isEmpty, knownSite != nil else { return sites }
+        let bursts = measuredBursts
+        guard let check = siteCheck(of: bursts) else { return sites }
+        return sites.map { check.corrected($0, bursts: bursts) }
+    }
+
+    var knownSite: GeodeticCoordinate? {
+        get {
+            guard let knownSiteLatitude, let knownSiteLongitude else { return nil }
+            return GeodeticCoordinate(latitude: knownSiteLatitude, longitude: knownSiteLongitude)
+        }
+        set {
+            knownSiteLatitude = newValue?.latitude
+            knownSiteLongitude = newValue?.longitude
+        }
+    }
+
+    var observer: GeodeticCoordinate { GeodeticCoordinate(latitude: latitude, longitude: longitude) }
+
+    /// The measurement against the known launch site, or nil when none was chosen.
+    var siteCheck: SiteCheck? { siteCheck(of: measuredBursts) }
+
+    private func siteCheck(of bursts: [BurstSummary]) -> SiteCheck? {
+        knownSite.flatMap {
+            SiteCheck(site: $0, observer: observer, bursts: bursts, sites: measuredLaunchSites)
+        }
+    }
+
+    /// The bursts exactly as they were measured.
+    var measuredBursts: [BurstSummary] {
         guard let burstsData else { return [] }
         return (try? JSONDecoder().decode([BurstSummary].self, from: burstsData)) ?? []
     }
 
-    /// Where the fireworks went up from; empty for records saved by versions that didn't keep it.
-    var launchSites: [LaunchSite] {
+    /// The launch sites exactly as they were measured; empty for records saved by versions that didn't
+    /// keep them.
+    var measuredLaunchSites: [LaunchSite] {
         guard let launchSitesData else { return [] }
         return (try? JSONDecoder().decode([LaunchSite].self, from: launchSitesData)) ?? []
     }

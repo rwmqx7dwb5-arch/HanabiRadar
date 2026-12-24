@@ -10,6 +10,7 @@ struct ShowStatistics: Equatable {
         var count: Int
     }
 
+    let count: Int
     /// From the first burst to the last.
     let durationSeconds: Double
     /// The time one bar stands for.
@@ -32,6 +33,7 @@ struct ShowStatistics: Equatable {
               let nearest = bursts.min(by: { $0.distanceMeters < $1.distanceMeters }),
               let farthest = bursts.max(by: { $0.distanceMeters < $1.distanceMeters }),
               let highest = bursts.max(by: { $0.heightMeters < $1.heightMeters }) else { return nil }
+        count = bursts.count
         self.nearest = nearest
         self.farthest = farthest
         self.highest = highest

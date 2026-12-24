@@ -311,7 +311,10 @@ struct SkyScene: View, Animatable {
 
         // The height next to its line, once the line is long enough to carry it.
         guard Double(below.y - point.y) > shellReach + 30 else { return }
-        let isRight = Double(point.x) > Double(size.width) / 2
+        // On the side the line to the user doesn't cross, unless the picture ends there.
+        let room = 72.0
+        let userIsLeft = user.x < point.x
+        let isRight = userIsLeft ? Double(point.x) > Double(size.width) - room : Double(point.x) >= room
         context.draw(
             Text(verbatim: Formatting.distance(meters: burst.heightMeters, metric: metric))
                 .font(.caption.weight(.semibold)).foregroundStyle(.white),
