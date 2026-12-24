@@ -17,6 +17,7 @@ struct SettingsView: View {
     @State private var confirmingDelete = false
     @State private var privacyOptionsRequired = false
     @State private var showingGuide = false
+    @State private var isPremium = false
 
     var body: some View {
         List {
@@ -31,7 +32,9 @@ struct SettingsView: View {
         .sheet(isPresented: $showingGuide) {
             GuideView { showingGuide = false }
         }
+        // Runs again after returning from the purchase screen.
         .task {
+            isPremium = await PurchaseServices.shared.isPremium()
             if AppLaunch.useMockSensors == false {
                 privacyOptionsRequired = UMPConsentService.privacyOptionsRequired
             }
@@ -44,7 +47,20 @@ struct SettingsView: View {
             NavigationLink {
                 PurchaseView(service: PurchaseServices.shared)
             } label: {
-                Label("プレミアム", systemImage: "sparkles")
+                HStack(spacing: 14) {
+                    Image(systemName: "sparkles")
+                        .font(.title2)
+                        .foregroundStyle(Theme.ember)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("プレミアム")
+                            .font(.headline)
+                        Text(isPremium ? "ご利用中です" : "広告なし・履歴は無制限・データの書き出し")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 6)
             }
             .accessibilityIdentifier("go-purchase")
             Button {
@@ -59,14 +75,8 @@ struct SettingsView: View {
         }
 
         Section("単位") {
-            Picker("距離", selection: $distanceMetric) {
-                Text(verbatim: "km / m").tag(true)
-                Text(verbatim: "mi / ft").tag(false)
-            }
-            Picker("気温", selection: $temperatureFahrenheit) {
-                Text(verbatim: "°C").tag(false)
-                Text(verbatim: "°F").tag(true)
-            }
+            unitRow("距離", selection: $distanceMetric, ("km / m", true), ("mi / ft", false))
+            unitRow("気温", selection: $temperatureFahrenheit, ("°C", false), ("°F", true))
         }
 
         Section("気象データ") {
@@ -116,6 +126,23 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("go-diagnostics")
             }
+        }
+    }
+
+    /// Both choices in view, switched with one tap.
+    private func unitRow(
+        _ title: LocalizedStringKey, selection: Binding<Bool>, _ first: (String, Bool), _ second: (String, Bool)
+    ) -> some View {
+        HStack {
+            Text(title)
+            Spacer(minLength: 16)
+            Picker(title, selection: selection) {
+                Text(verbatim: first.0).tag(first.1)
+                Text(verbatim: second.0).tag(second.1)
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 190)
         }
     }
 

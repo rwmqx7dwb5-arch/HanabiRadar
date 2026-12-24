@@ -28,6 +28,9 @@ struct MeasurementView: View {
     @State private var excluding: LiveMeasurement?
     @State private var confirmingExclusion = false
     @State private var projector = PreviewProjector()
+    @State private var isDimmed = false
+    /// The brightness to go back to; nil while the screen is as the user set it.
+    @State private var normalBrightness: CGFloat?
 
     /// `practice` plays simulated fireworks, so the flow can be tried without any.
     init(practice: Bool = false, onClose: @escaping (_ hadResult: Bool) -> Void = { _ in }) {
@@ -56,12 +59,16 @@ struct MeasurementView: View {
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
+            applyDimming(false)
             model.stop()
         }
         .onChange(of: scenePhase) { _, phase in
+            // Other apps must not inherit the dark screen.
+            applyDimming(isDimmed && phase == .active)
             guard phase == .active else { return }
             Task { await model.assessPermissions() }
         }
+        .onChange(of: isDimmed) { _, dimmed in applyDimming(dimmed) }
         .onChange(of: model.flashEventID) { _, _ in pulse($flashActive) }
         .onChange(of: model.bangEventID) { _, _ in pulse($bangActive) }
         .sheet(isPresented: resultSheetBinding) {
@@ -73,6 +80,19 @@ struct MeasurementView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(issueMessage)
+        }
+    }
+
+    /// A bright screen spoils the night for everyone around, and for the user's own eyes.
+    private func applyDimming(_ dimmed: Bool) {
+        let screens = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }
+        guard let screen = screens.first else { return }
+        if dimmed, normalBrightness == nil {
+            normalBrightness = screen.brightness
+            screen.brightness = min(screen.brightness, 0.12)
+        } else if !dimmed, let normal = normalBrightness {
+            normalBrightness = nil
+            screen.brightness = normal
         }
     }
 
@@ -171,10 +191,15 @@ struct MeasurementView: View {
                 .accessibilityLabel(Text("センサー情報"))
                 .accessibilityIdentifier("toggle-sensors")
             }
-            if model.practice {
-                // Keeps the badge in the middle, opposite the close button.
-                Color.clear.frame(width: 44, height: 44)
-            } else if model.flashCount + model.bangCount > 0 {
+            Button {
+                isDimmed.toggle()
+            } label: {
+                OverlayIconLabel(symbol: isDimmed ? "moon.fill" : "moon")
+            }
+            .accessibilityLabel(Text("画面を暗くする"))
+            .accessibilityValue(isDimmed ? Text("オン") : Text("オフ"))
+            .accessibilityIdentifier("dim-screen")
+            if !model.practice, model.flashCount + model.bangCount > 0 {
                 Button {
                     if model.hasUnsavedMeasurements { confirmingRestart = true } else { model.restartDetection() }
                 } label: {

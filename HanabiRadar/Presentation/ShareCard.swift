@@ -1,20 +1,18 @@
 import SwiftUI
 
-/// The picture that goes out with a shared result. It carries no coordinates and no direction,
-/// so sharing it never gives away where the user was standing.
+/// The picture that goes out with a shared result. It carries no coordinates and no direction
+/// (the scene is always turned the same way), so sharing it never gives away where the user stood.
 struct ShareCard: View {
     let summary: BurstSummary
     let metric: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack(alignment: .bottom) {
-                FireworkCanvas(isStill: true)
-                    .frame(height: 190)
-                    .padding(.bottom, 36)
-                GroundRings()
-                    .frame(height: 74)
-            }
+            SkyScene(
+                bursts: [summary], selectedID: summary.id, metric: metric,
+                camera: SceneViewpoint.overview.camera(for: SceneLayout(bursts: [summary])), showsCompass: false
+            )
+            .frame(width: 360, height: 230)
             Spacer(minLength: 0)
             Text("花火まで")
                 .font(.headline)

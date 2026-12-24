@@ -92,9 +92,14 @@ final class MeasurementFlowUITests: XCTestCase {
         snapshot("16-session-detail")
         app.swipeUp()
         snapshot("16-session-detail-map")
+        app.goBack()
         app.openTab(.history)
         XCTAssertTrue(app.byID("history-view").waitForExistence(timeout: 10))
         snapshot("17-history")
+        app.byID("history-map-toggle").tap()
+        XCTAssertTrue(app.byID("history-map-session").waitForExistence(timeout: 15), "the map names the newest session")
+        Thread.sleep(forTimeInterval: 3)       // map tiles
+        snapshot("17-history-map")
     }
 
     func testWrongDetectionsAreUndoneAndASavedSessionCanBeDeleted() {
@@ -171,6 +176,10 @@ final class MeasurementFlowUITests: XCTestCase {
         snapshot("41-en-measure")
         app.byID("analyze-button").tap()
         XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS '95% likely'")).firstMatch.exists,
+            "the percent sign must survive formatting"
+        )
         snapshot("42-en-result")
     }
 
@@ -184,19 +193,23 @@ final class MeasurementFlowUITests: XCTestCase {
         app.scrollTo("replay-sound").tap()
         Thread.sleep(forTimeInterval: 2)
         snapshot("02-sample-replay")
-        app.swipeDown()
-        app.swipeDown()
+        app.byID("replay-sound").tap()
         app.buttons["上から"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)       // the scene turns
         snapshot("02-sample-above")
         app.buttons["横から"].firstMatch.tap()
-        _ = app.scrollTo("result-map-link")
+        Thread.sleep(forTimeInterval: 1)
         snapshot("02-sample-side")
+        _ = app.scrollTo("result-map-link")
+        snapshot("02-sample-facts")
         app.scrollTo("result-numbers").tap()
         app.swipeUp()
         snapshot("03-sample-middle")
         app.swipeUp()
         snapshot("04-sample-bottom")
+        app.goBack()
         app.openTab(.history)
+        XCTAssertTrue(app.byID("history-measure").waitForExistence(timeout: 10), "an empty history leads on")
         snapshot("05-history-empty")
         app.openTab(.settings)
         app.buttons["使い方"].firstMatch.tap()

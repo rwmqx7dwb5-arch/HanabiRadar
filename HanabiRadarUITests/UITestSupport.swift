@@ -12,6 +12,11 @@ extension XCUIApplication {
         button.tap()
     }
 
+    /// Leaves a pushed screen; those hide the tab bar.
+    func goBack() {
+        navigationBars.buttons.element(boundBy: 0).tap()
+    }
+
     /// Type-agnostic lookup by accessibility identifier (robust to how SwiftUI exposes the
     /// element's type).
     func byID(_ identifier: String) -> XCUIElement {

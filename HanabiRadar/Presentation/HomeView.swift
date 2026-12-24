@@ -1,106 +1,92 @@
 import SwiftUI
 import SwiftData
 
-/// The home screen: one obvious action (measure), the latest result, and an explanation for
-/// people who have not measured anything yet.
+/// The home screen. The main action stays within reach of the thumb; above it the latest
+/// measurement as a scene, or an introduction for people who have not measured anything yet.
 struct HomeView: View {
-    /// Set to start a practice run right away; reset once it has started.
-    @Binding private var startsPractice: Bool
+    private let onMeasure: (MeasuringSession) -> Void
     private let onShowHistory: () -> Void
 
     @Query(sort: \MeasurementSessionRecord.startedAt, order: .reverse)
     private var sessions: [MeasurementSessionRecord]
     @AppStorage("unit.distanceMetric") private var metric = true
     @State private var showingGuide = false
-    @State private var session: MeasuringSession?
-    @State private var sawResult = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private enum MeasuringSession: Int, Identifiable {
-        case real, practice
-        var id: Int { rawValue }
-    }
-
     /// Explicit: the `@Query` macro's private storage can make the memberwise init private.
-    init(startsPractice: Binding<Bool> = .constant(false), onShowHistory: @escaping () -> Void = {}) {
-        _startsPractice = startsPractice
+    init(onMeasure: @escaping (MeasuringSession) -> Void = { _ in }, onShowHistory: @escaping () -> Void = {}) {
+        self.onMeasure = onMeasure
         self.onShowHistory = onShowHistory
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                hero
-                    .padding(.bottom, 14)
                 if let latest = sessions.first {
+                    title
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
                     latestSession(latest)
+                        .padding(.bottom, 8)
+                } else {
+                    welcome
                         .padding(.bottom, 14)
                 }
                 tiles
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 32)
+            .padding(.bottom, 16)
         }
+        .safeAreaInset(edge: .bottom) { measureBar }
         .background(NightBackground())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showingGuide) {
             GuideView { showingGuide = false }
         }
-        .fullScreenCover(item: $session, onDismiss: sessionEnded) { current in
-            MeasurementView(practice: current == .practice) { hadResult in
-                sawResult = hadResult
-                session = nil
-            }
-            .preferredColorScheme(.dark)
-            .tint(Theme.ember)
+    }
+
+    private var title: some View {
+        Text(verbatim: "Hanabi Radar")
+            .font(.system(.largeTitle, design: .rounded).bold())
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("root-title")
+    }
+
+    /// Always in the same place, above the tab bar, whatever is scrolled behind it.
+    private var measureBar: some View {
+        Button {
+            onMeasure(.real)
+        } label: {
+            Label("測定をはじめる", systemImage: "camera.viewfinder")
         }
-        .onChange(of: startsPractice) { _, starts in
-            guard starts else { return }
-            startsPractice = false
-            session = .practice
+        .buttonStyle(PrimaryButtonStyle())
+        .accessibilityIdentifier("go-measurement")
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .padding(.bottom, 12)
+        .background {
+            LinearGradient(colors: [Theme.horizon.opacity(0), Theme.horizon], startPoint: .top, endPoint: .center)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
         }
     }
 
-    /// An ad only once the measurement screen is gone, and only if it produced something.
-    private func sessionEnded() {
-        let showsAd = sawResult
-        sawResult = false
-        Task {
-            await AdsController.shared.configure()      // not done yet after practice from the guide
-            if showsAd { await AdsController.shared.show(.sessionEnd) }
-        }
-    }
-
-    private var hero: some View {
+    private var welcome: some View {
         VStack(spacing: 12) {
             ZStack(alignment: .bottom) {
                 FireworkCanvas()
-                    .frame(height: heroHeight)
+                    .frame(height: 230)
                     .padding(.bottom, 40)
                 GroundRings()
                     .frame(height: 84)
             }
-            Text(verbatim: "Hanabi Radar")
-                .font(.system(.largeTitle, design: .rounded).bold())
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("root-title")
+            title
             Text("光と音のずれで、花火までの距離がわかります。")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button {
-                session = .real
-            } label: {
-                Label("測定をはじめる", systemImage: "camera.viewfinder")
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .padding(.top, 8)
-            .accessibilityIdentifier("go-measurement")
         }
     }
-
-    /// Smaller once there is a measurement to show, which then fits on the first screen.
-    private var heroHeight: CGFloat { sessions.isEmpty ? 230 : 180 }
 
     private func latestSession(_ session: MeasurementSessionRecord) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -118,8 +104,7 @@ struct HomeView: View {
             NavigationLink {
                 SessionDetailView(session: session, metric: metric)
             } label: {
-                SessionRow(session: session, metric: metric)
-                    .cardStyle()
+                LatestSessionCard(session: session, metric: metric)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("latest-session")
@@ -133,7 +118,7 @@ struct HomeView: View {
             ? AnyLayout(VStackLayout(spacing: 14)) : AnyLayout(HStackLayout(spacing: 14))
         if sessions.isEmpty {
             Button {
-                session = .practice
+                onMeasure(.practice)
             } label: {
                 MenuCard(title: "練習してみる", detail: "花火がなくても、模擬の花火で測定の流れを試せます。", symbol: "hand.tap")
             }
@@ -151,7 +136,7 @@ struct HomeView: View {
                 .accessibilityIdentifier("go-result")
             } else {
                 Button {
-                    session = .practice
+                    onMeasure(.practice)
                 } label: {
                     MenuTile(title: "練習", detail: "模擬の花火で試す", symbol: "hand.tap")
                 }
@@ -167,6 +152,31 @@ struct HomeView: View {
             .accessibilityIdentifier("go-guide")
         }
         .fixedSize(horizontal: false, vertical: true)       // both tiles as tall as the taller one
+    }
+}
+
+/// The latest session as a scene, with its name and distance below.
+private struct LatestSessionCard: View {
+    let session: MeasurementSessionRecord
+    let metric: Bool
+
+    var body: some View {
+        let bursts = session.bursts
+        VStack(spacing: 0) {
+            if !bursts.isEmpty {
+                SkyScene(
+                    bursts: bursts, selectedID: bursts.max { $0.confidence < $1.confidence }?.id, metric: metric,
+                    camera: SceneViewpoint.overview.camera(for: SceneLayout(bursts: bursts))
+                )
+                .frame(height: 230)
+            }
+            SessionRow(session: session, metric: metric, showsThumbnail: false)
+                .padding(16)
+        }
+        .background(Theme.cardFill)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius).strokeBorder(Theme.cardStroke))
+        .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
     }
 }
 

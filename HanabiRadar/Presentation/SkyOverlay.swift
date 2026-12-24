@@ -96,9 +96,7 @@ struct SkyOverlay: View {
         GeometryReader { geometry in
             if let pose = model.pose {
                 ZStack {
-                    // The newest is a dot too while the next bang is awaited.
-                    let dots = model.pendingDirection == nil ? model.markers.dropLast() : model.markers[...]
-                    ForEach(dots.suffix(Self.earlierShown)) { marker in
+                    ForEach(model.markers.dropLast().suffix(Self.earlierShown)) { marker in
                         if let point = screenPoint(marker.direction, pose, geometry.size) {
                             Circle()
                                 .fill(Theme.ember.opacity(0.55))
@@ -106,6 +104,13 @@ struct SkyOverlay: View {
                                 .position(point)
                                 .accessibilityHidden(true)
                         }
+                    }
+                    if let newest = model.markers.last,
+                       let point = screenPoint(newest.direction, pose, geometry.size) {
+                        // Steps back, but stays readable, while the next bang is awaited.
+                        NewestMarker(distance: Formatting.roughDistance(meters: newest.distanceMeters, metric: metric))
+                            .opacity(model.pendingDirection == nil ? 1 : 0.6)
+                            .position(point)
                     }
                     if let pending = model.pendingDirection {
                         if let point = screenPoint(pending, pose, geometry.size) {
@@ -115,10 +120,6 @@ struct SkyOverlay: View {
                                 .position(point)
                                 .accessibilityHidden(true)
                         }
-                    } else if let newest = model.markers.last,
-                              let point = screenPoint(newest.direction, pose, geometry.size) {
-                        NewestMarker(distance: Formatting.roughDistance(meters: newest.distanceMeters, metric: metric))
-                            .position(point)
                     }
                     if let target = model.pendingDirection ?? model.markers.last?.direction,
                        screenPoint(target, pose, geometry.size) == nil {

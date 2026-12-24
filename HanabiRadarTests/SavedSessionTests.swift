@@ -1,4 +1,5 @@
 import XCTest
+import MapKit
 import HanabiCore
 @testable import HanabiRadar
 
@@ -57,5 +58,23 @@ final class SavedSessionTests: XCTestCase {
         let months = HistoryMonth.group(sessions, calendar: calendar)
         XCTAssertEqual(months.map(\.sessions.count), [2, 1])
         XCTAssertEqual(months[0].sessions.map { calendar.component(.day, from: $0.startedAt) }, [20, 1])
+    }
+
+    @MainActor
+    func testTheHistoryMapShowsTheSurroundingsAndEveryPlace() {
+        func session(_ latitude: Double, _ longitude: Double) -> MeasurementSessionRecord {
+            MeasurementSessionRecord(
+                startedAt: Date(), endedAt: Date(), latitude: latitude, longitude: longitude, deviceModel: "test",
+                appVersion: "1", calculationVersion: "1", burstCount: 1, usedBurstCount: 1,
+                representativeDistanceMeters: 1000, representativeAltitudeMeters: 300,
+                launchClusterCount: 0, largestClusterRadiusMeters: nil
+            )
+        }
+        let single = HistoryMap.region(holding: [session(35.7, 139.8)])
+        XCTAssertEqual(single.center.latitude, 35.7, accuracy: 1e-9)
+        XCTAssertGreaterThanOrEqual(single.span.latitudeDelta, 0.05)
+        let far = HistoryMap.region(holding: [session(35, 135), session(43, 141)])
+        XCTAssertGreaterThan(far.span.latitudeDelta, 8)
+        XCTAssertGreaterThan(far.span.longitudeDelta, 6)
     }
 }

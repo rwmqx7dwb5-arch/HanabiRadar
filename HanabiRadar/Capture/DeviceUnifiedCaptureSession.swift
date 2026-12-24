@@ -70,9 +70,7 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
     }
 
     func residualResources() async -> Set<CaptureResource> {
-        lock.lock()
-        defer { lock.unlock() }
-        return resources
+        lock.withLock { resources }
     }
 
     // MARK: - Preview

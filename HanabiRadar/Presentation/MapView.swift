@@ -149,6 +149,7 @@ struct BurstMapView: View {
         .safeAreaInset(edge: .bottom) { legend }
         .navigationTitle("地図")
         .navigationBarTitleDisplayMode(.inline)
+        .focusedScreen()
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
