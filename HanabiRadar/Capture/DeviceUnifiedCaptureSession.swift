@@ -28,6 +28,7 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
     private var resources: Set<CaptureResource> = []
     private var routeObserver: NSObjectProtocol?
     private var errorObserver: NSObjectProtocol?
+    private var interruptionObservers: [NSObjectProtocol] = []
     /// Finds new light among steady lights; touched only on `queue`, once frames arrive.
     private var skyAnalyzer = SkyChangeAnalyzer()
     /// Windows the microphone PCM into `AudioFeatureFrame`s. Created lazily once the real
@@ -49,6 +50,8 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
         insert(.session)
         addRouteObserver()
         addErrorObserver()
+        addInterruptionObservers()
+        emitRoute(reason: "start")
     }
 
     func stop() async {
@@ -74,6 +77,8 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
             NotificationCenter.default.removeObserver(errorObserver)
         }
         errorObserver = nil
+        interruptionObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        interruptionObservers = []
         setHandler(nil)
         clearResources()
     }
@@ -191,23 +196,36 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
         }
     }
 
+    /// A phone call or another app can take the camera away. The session resumes by itself.
+    private func addInterruptionObservers() {
+        let names: [(Notification.Name, Bool)] = [
+            (AVCaptureSession.wasInterruptedNotification, true),
+            (AVCaptureSession.interruptionEndedNotification, false),
+        ]
+        interruptionObservers = names.map { name, began in
+            NotificationCenter.default.addObserver(forName: name, object: session, queue: .main) { [weak self] _ in
+                self?.emit(.interruption(began: began))
+            }
+        }
+    }
+
     private func addRouteObserver() {
         routeObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.routeChangeNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            guard let self else { return }
-            let input = AVAudioSession.sharedInstance().currentRoute.inputs.first
-            let route = AudioRoute(
-                portName: input?.portName ?? "unknown",
-                isBuiltIn: input?.portType == .builtInMic
-            )
-            self.emit(.routeChange(
-                AudioRouteChange(route: route, reason: "routeChange"),
-                CaptureTimestamp(seconds: UptimeClock.now())
-            ))
+            self?.emitRoute(reason: "routeChange")
         }
+    }
+
+    private func emitRoute(reason: String) {
+        // No input is reported while the route is changing; that is nothing to warn about.
+        guard let input = AVAudioSession.sharedInstance().currentRoute.inputs.first else { return }
+        let route = AudioRoute(portName: input.portName, isBuiltIn: input.portType == .builtInMic)
+        emit(.routeChange(
+            AudioRouteChange(route: route, reason: reason), CaptureTimestamp(seconds: UptimeClock.now())
+        ))
     }
 
     // Both video and audio arrive here on the shared session clock.

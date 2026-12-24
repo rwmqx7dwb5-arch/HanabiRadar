@@ -4,7 +4,10 @@ import HanabiCore
 public struct LocationSample: Sendable, Equatable {
     public var coordinate: GeodeticCoordinate
     public var horizontalAccuracy: Double
+    /// Not positive when the altitude is unknown, as Core Location reports it.
     public var verticalAccuracy: Double
+
+    public var hasAltitude: Bool { verticalAccuracy > 0 }
 
     public init(coordinate: GeodeticCoordinate, horizontalAccuracy: Double, verticalAccuracy: Double) {
         self.coordinate = coordinate

@@ -37,6 +37,8 @@ public struct UnifiedSample: Sendable {
 public enum UnifiedEvent: Sendable {
     case sample(UnifiedSample)
     case routeChange(AudioRouteChange, CaptureTimestamp)
+    /// The system took the camera or microphone away (a call, another app), or gave it back.
+    case interruption(began: Bool)
 }
 
 /// The single-`AVCaptureSession` capture backend. Video and audio come from ONE session,

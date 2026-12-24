@@ -100,8 +100,9 @@ final class AudioFeatureExtractorTests: XCTestCase {
         let ex = AudioFeatureExtractor(config: config)
         let frames = ex.process([Float](repeating: 0, count: 128), startTime: CaptureTimestamp(seconds: 5))
         XCTAssertEqual(frames.count, 2)
-        XCTAssertEqual(frames[0].time.seconds, 5.0, accuracy: 1e-9)
-        XCTAssertEqual(frames[1].time.seconds, 5.0 + 64.0 / 6_400.0, accuracy: 1e-9)  // +0.01 s
+        // Each stands for the middle of its window.
+        XCTAssertEqual(frames[0].time.seconds, 5.005, accuracy: 1e-9)
+        XCTAssertEqual(frames[1].time.seconds, 5.005 + 64.0 / 6_400.0, accuracy: 1e-9)  // +0.01 s
     }
 
     func testAGapDoesNotShiftLaterTimestamps() {
@@ -109,7 +110,8 @@ final class AudioFeatureExtractorTests: XCTestCase {
         _ = ex.process([Float](repeating: 0, count: 100), startTime: CaptureTimestamp(seconds: 0))
         // The microphone was taken away for 20 s, e.g. by a phone call.
         let frames = ex.process([Float](repeating: 0, count: 64), startTime: CaptureTimestamp(seconds: 20))
-        XCTAssertEqual(frames.map(\.time.seconds), [20])
+        XCTAssertEqual(frames.count, 1)
+        XCTAssertEqual(frames[0].time.seconds, 20.005, accuracy: 1e-9)
     }
 
     func testASlightlyFastMicrophoneClockDoesNotAddUp() throws {
@@ -121,7 +123,7 @@ final class AudioFeatureExtractorTests: XCTestCase {
             last = ex.process([Float](repeating: 0, count: 640), startTime: CaptureTimestamp(seconds: start)).last ?? last
             start += 0.1 * 1.0001
         }
-        let expected = start - 64.0 / 6_400.0
+        let expected = start - 32.0 / 6_400.0
         XCTAssertEqual(try XCTUnwrap(last).time.seconds, expected, accuracy: 0.002)
     }
 
@@ -132,7 +134,7 @@ final class AudioFeatureExtractorTests: XCTestCase {
         // After reset the 40 buffered samples are gone: 64 fresh samples make exactly one frame.
         let frames = ex.process([Float](repeating: 0, count: 64), startTime: CaptureTimestamp(seconds: 2))
         XCTAssertEqual(frames.count, 1)
-        XCTAssertEqual(frames[0].time.seconds, 2.0, accuracy: 1e-9)
+        XCTAssertEqual(frames[0].time.seconds, 2.005, accuracy: 1e-9)
     }
 }
 
@@ -158,9 +160,9 @@ final class AudioFeatureExtractorOverlapTests: XCTestCase {
         // 128 samples span 2 non-overlapping windows but 3 at 50% overlap (starts 0, 32, 64).
         let frames = ex.process([Float](repeating: 0, count: 128), startTime: CaptureTimestamp(seconds: 0))
         XCTAssertEqual(frames.count, 3)
-        XCTAssertEqual(frames[0].time.seconds, 0, accuracy: 1e-9)
-        XCTAssertEqual(frames[1].time.seconds, 32.0 / 6_400.0, accuracy: 1e-9)  // +5 ms, half a window
-        XCTAssertEqual(frames[2].time.seconds, 64.0 / 6_400.0, accuracy: 1e-9)
+        XCTAssertEqual(frames[0].time.seconds, 32.0 / 6_400.0, accuracy: 1e-9)  // the middle of the window
+        XCTAssertEqual(frames[1].time.seconds, 64.0 / 6_400.0, accuracy: 1e-9)  // +5 ms, half a window
+        XCTAssertEqual(frames[2].time.seconds, 96.0 / 6_400.0, accuracy: 1e-9)
     }
 
     func testOverlapWindowingIsContinuousAcrossBatches() {
@@ -168,11 +170,11 @@ final class AudioFeatureExtractorOverlapTests: XCTestCase {
         // First batch yields one window; the 16 shared samples carry into the next window.
         let first = ex.process([Float](repeating: 0, count: 80), startTime: CaptureTimestamp(seconds: 0))
         XCTAssertEqual(first.count, 1)
-        XCTAssertEqual(first[0].time.seconds, 0, accuracy: 1e-9)
+        XCTAssertEqual(first[0].time.seconds, 32.0 / 6_400.0, accuracy: 1e-9)
         // The next batch continues on the same hop grid (times anchored at the first sample).
         let second = ex.process([Float](repeating: 0, count: 48), startTime: CaptureTimestamp(seconds: 80.0 / 6_400.0))
         XCTAssertEqual(second.count, 2)
-        XCTAssertEqual(second[0].time.seconds, 32.0 / 6_400.0, accuracy: 1e-9)
-        XCTAssertEqual(second[1].time.seconds, 64.0 / 6_400.0, accuracy: 1e-9)
+        XCTAssertEqual(second[0].time.seconds, 64.0 / 6_400.0, accuracy: 1e-9)
+        XCTAssertEqual(second[1].time.seconds, 96.0 / 6_400.0, accuracy: 1e-9)
     }
 }

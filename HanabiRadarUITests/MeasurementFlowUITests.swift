@@ -91,6 +91,8 @@ final class MeasurementFlowUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Sumida River"].exists, "the session carries its name")
         snapshot("16-session-detail")
         app.swipeUp()
+        snapshot("16-session-detail-summary")
+        app.swipeUp()
         snapshot("16-session-detail-map")
         app.goBack()
         app.openTab(.history)
@@ -144,6 +146,28 @@ final class MeasurementFlowUITests: XCTestCase {
         app.buttons["削除"].firstMatch.tap()
         XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 10))
         XCTAssertTrue(app.byID("latest-session").waitForNonExistence(timeout: 10))
+    }
+
+    func testAnUnsavedMeasurementIsOfferedAgain() {
+        let app = launch(["-seed-leftover"])
+        XCTAssertTrue(app.byID("open-leftover").waitForExistence(timeout: 30), "it is offered on the home screen")
+        snapshot("50-leftover-home")
+        app.byID("open-leftover").tap()
+        XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
+        snapshot("51-leftover-result")
+        app.byID("save-leftover").tap()
+        XCTAssertTrue(app.byID("latest-session").waitForExistence(timeout: 15), "it is in the history now")
+        XCTAssertFalse(app.byID("open-leftover").exists)
+    }
+
+    func testAnUnsavedMeasurementCanBeDiscarded() {
+        let app = launch(["-seed-leftover"])
+        XCTAssertTrue(app.byID("discard-leftover").waitForExistence(timeout: 30))
+        app.byID("discard-leftover").tap()
+        XCTAssertTrue(app.staticTexts["この操作は取り消せません。"].waitForExistence(timeout: 5), "discarding asks first")
+        app.buttons.matching(NSPredicate(format: "label == '破棄' AND identifier != 'discard-leftover'")).firstMatch.tap()
+        XCTAssertTrue(app.byID("discard-leftover").waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.byID("latest-session").exists)
     }
 
     func testPracticeNeedsNoFireworksAndSavesNothing() {
@@ -200,6 +224,8 @@ final class MeasurementFlowUITests: XCTestCase {
         app.buttons["横から"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
         snapshot("02-sample-side")
+        app.swipeUp()
+        snapshot("02-sample-summary")
         _ = app.scrollTo("result-map-link")
         snapshot("02-sample-facts")
         app.scrollTo("result-numbers").tap()

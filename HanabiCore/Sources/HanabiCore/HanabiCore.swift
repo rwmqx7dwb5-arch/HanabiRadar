@@ -8,5 +8,5 @@ public enum CoreInfo {
     /// Semantic version of the estimation math. It is persisted with every stored
     /// estimate so past results can be recomputed and compared when the algorithms
     /// change (see `BurstEstimate.calculationVersion`).
-    public static let calculationVersion = "0.2.0"
+    public static let calculationVersion = "0.3.0"
 }

@@ -21,9 +21,15 @@ struct SessionAnalyzer {
         var flashSeconds: Double
         /// The angle (radians) it filled once open, if it was measured.
         var bloomAngle: Double?
+        /// Seconds since the first burst of the session.
+        var elapsedSeconds = 0.0
+        /// False when nobody knows how high the user stood, so no height above the sea can be told.
+        var hasAltitude = true
 
         var summary: BurstSummary {
-            BurstSummary(id: id, estimate: estimate, uncertainty: uncertainty, bloomAngle: bloomAngle)
+            var summary = BurstSummary(id: id, estimate: estimate, uncertainty: uncertainty, bloomAngle: bloomAngle)
+            summary.elapsedSeconds = elapsedSeconds
+            return summary
         }
     }
 
@@ -41,6 +47,10 @@ struct SessionAnalyzer {
         /// Session-level launch-area summary aggregated over every paired burst — the input
         /// to the saved history record (§16.4).
         var summary: SessionSummary
+        /// Where the fireworks went up from, most-used first; empty until enough agree.
+        var launchSites: [LaunchSite] {
+            LaunchSite.sites(in: summary, bursts: bursts.map(\.summary), observer: observer)
+        }
         /// Total sightings paired this session.
         var sightingCount: Int { bursts.count }
         /// True when live WeatherKit conditions were applied (so Apple's attribution must be shown).
@@ -82,9 +92,16 @@ struct SessionAnalyzer {
         var weather: WeatherConditions
         var horizontalAccuracy: Double
         var verticalAccuracy: Double
+        /// Used (as one sigma) for bursts without a compass reading of their own.
         var headingAccuracyDegrees: Double
         var frameRate: Double
+        /// The direction can't be better than this (one sigma) whatever the compass says.
+        var minimumHeadingDegrees = CompassAccuracy.bestSigma
     }
+
+    /// Without a weather report the air may be far from the assumed 20 °C, and windy.
+    private static let guessedWeather = (temperatureSigma: 8.0, windSigma: 3.0)
+    private static let reportedWeather = (temperatureSigma: 2.0, windSigma: 1.5)
 
     /// Returns the best burst's estimate + uncertainty, or `nil` when no flash/audio pair
     /// could be formed (nothing to show honestly).
@@ -133,32 +150,43 @@ struct SessionAnalyzer {
         for index in order {
             let detected = sightings[index]
             let hasTime = Date() < deadline
+            // The ground below only gives a height when the user's own altitude is known.
+            let hasAltitude = detected.location?.hasAltitude ?? true
+            let ground = hasTime && hasAltitude ? elevation : nil
             let estimate = await solver.solve(
                 detected.sighting, observerWeather: observerWeather,
                 weatherProvider: hasTime ? burstWeather : nil,
-                elevationProvider: hasTime ? elevation : nil
+                elevationProvider: ground
             )
             // No elevation here means no network or no coverage; asking again for every other
             // burst would only add a timeout each.
-            if estimate.groundElevation == nil { elevation = nil }
+            if ground != nil, estimate.groundElevation == nil { elevation = nil }
 
+            // The accuracy at the moment of this burst, not a typical one.
+            let heading = detected.headingAccuracyDegrees.map(CompassAccuracy.sigma) ?? conditions.headingAccuracyDegrees
+            let fix = detected.location.flatMap { $0.horizontalAccuracy > 0 ? $0 : nil }
+            let spread = weatherLive ? Self.reportedWeather : Self.guessedWeather
             let uncertainty = UncertaintyEstimator().evaluate(
                 observer: detected.sighting.observer,
                 enuRay: solver.enuRay(for: detected.sighting),
                 deltaT: detected.sighting.deltaT,
                 weather: observerWeather,
                 inputs: .fromMeasurement(
-                    horizontalAccuracy: conditions.horizontalAccuracy,
-                    verticalAccuracy: conditions.verticalAccuracy,
-                    headingAccuracyDegrees: conditions.headingAccuracyDegrees,
+                    horizontalAccuracy: fix?.horizontalAccuracy ?? conditions.horizontalAccuracy,
+                    verticalAccuracy: fix.flatMap { $0.hasAltitude ? $0.verticalAccuracy : nil }
+                        ?? conditions.verticalAccuracy,
+                    headingAccuracyDegrees: max(heading, conditions.minimumHeadingDegrees),
                     frameRate: conditions.frameRate,
-                    pairingConfidence: detected.pairingConfidence
+                    pairingConfidence: detected.pairingConfidence,
+                    temperatureSigma: spread.temperatureSigma,
+                    windSpeedSigma: spread.windSigma
                 )
             )
             bursts.append(Burst(
                 id: index + 1, estimate: estimate, uncertainty: uncertainty,
                 clusterWeight: detected.pairingConfidence, flashSeconds: detected.flashSeconds,
-                bloomAngle: detected.bloomAngle
+                bloomAngle: detected.bloomAngle,
+                elapsedSeconds: detected.flashSeconds - sightings[0].flashSeconds, hasAltitude: hasAltitude
             ))
         }
         bursts.sort { $0.id < $1.id }
@@ -190,6 +218,21 @@ struct SessionAnalyzer {
             return first
         }
     }
+}
+
+/// What the accuracy Core Location reports for the compass means for an estimate.
+enum CompassAccuracy {
+    /// No phone compass is better than this (degrees, one sigma), whatever it reports.
+    static let bestSigma = 3.0
+    /// From here on it is worth asking for a calibration.
+    static let poorDegrees = 25.0
+
+    /// The reported figure is the largest deviation to expect, so about two sigma.
+    static func sigma(reportedDegrees: Double) -> Double {
+        min(max(reportedDegrees / 2, bestSigma), 45)
+    }
+
+    static func isPoor(reportedDegrees: Double) -> Bool { reportedDegrees > poorDegrees }
 }
 
 /// Remembers conditions per ~5 km cell, finer than weather data varies: the bursts of a session

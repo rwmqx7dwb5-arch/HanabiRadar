@@ -1,6 +1,5 @@
 import Foundation
 import AVFoundation
-import UIKit
 import SwiftData
 import HanabiCore
 import HanabiCapture
@@ -54,6 +53,13 @@ final class MeasurementViewModel: ObservableObject {
     /// Why the analysis gave no result; settable so the alert can clear it.
     @Published var analysisIssue: AnalysisIssue?
 
+    /// True while something else, e.g. a phone call, holds the camera or the microphone.
+    @Published private(set) var isInterrupted = false
+    /// The sound comes from earphones or another device, which delay it by an unknown time.
+    @Published private(set) var usesExternalMicrophone = false
+    /// The compass is disturbed or needs calibrating.
+    @Published private(set) var compassIsPoor = false
+
     enum AnalysisIssue {
         /// No usable flash/bang pair.
         case noBurst
@@ -82,6 +88,12 @@ final class MeasurementViewModel: ObservableObject {
     private var latestIntrinsics: CameraIntrinsics?
     private var latestCaptureTime: CaptureTimestamp?
     private(set) var manualObserver: GeodeticCoordinate?
+    /// False when the user didn't say how high the place chosen by hand is.
+    private(set) var manualAltitudeIsKnown = false
+    /// What is measured is written to disk as it comes in, but not more often than this.
+    private static let draftIntervalSeconds = 30.0
+    private var draftIsDue = false
+    private var lastDraftAt: Double?
     /// Live values accumulate here and are published a few times a second; publishing every
     /// video frame and audio window would re-render the whole screen dozens of times a second.
     private var telemetry = Telemetry()
@@ -205,6 +217,7 @@ final class MeasurementViewModel: ObservableObject {
         let controller = self.controller
         self.controller = nil
         previewSession = nil
+        isInterrupted = false
         stage = .preparing
         Task { await controller?.stop() }
         refreshMotionLocation()
@@ -223,7 +236,27 @@ final class MeasurementViewModel: ObservableObject {
     }
 
     private func handle(_ event: UnifiedEvent) {
-        guard case .sample(let sample) = event else { return }
+        switch event {
+        case .sample(let sample): handle(sample)
+        case .routeChange(let change, _): usesExternalMicrophone = change.route.warrantsWarning
+        case .interruption(let began): interruption(began: began)
+        }
+    }
+
+    /// Nothing is seen or heard meanwhile, so flashes still waiting for their bang won't get it, and
+    /// must not claim a later one.
+    private func interruption(began: Bool) {
+        isInterrupted = began
+        guard began else { return }
+        flashDetector = FlashDetector()
+        audioDetector = AudioTransientDetector()
+        let lastMatched = live.measured.last?.flashSeconds ?? -Double.infinity
+        flashes.removeAll { $0.onsetTime.seconds > lastMatched && !excludedFlashes.contains($0.onsetTime.seconds) }
+        flashCount = flashes.count
+        refreshLive()
+    }
+
+    private func handle(_ sample: UnifiedSample) {
         latestCaptureTime = sample.time
         switch sample.payload {
         case .video(let luminance, let metadata):
@@ -266,7 +299,11 @@ final class MeasurementViewModel: ObservableObject {
                 pendingFlashPoint = flash.centroid
             }
         }
-        if updated != live { live = updated }
+        if updated != live {
+            if updated.measured != live.measured { draftIsDue = true }
+            live = updated
+            saveDraftIfDue()
+        }
         aimModel.show(
             markers: live.measured.compactMap { burst in
                 flashDirections[burst.flashSeconds].map {
@@ -276,6 +313,47 @@ final class MeasurementViewModel: ObservableObject {
             pending: live.pendingFlashSeconds.flatMap { flashDirections[$0] }
         )
     }
+
+    private func saveDraftIfDue() {
+        guard let now = latestCaptureTime?.seconds else { return }
+        if let last = lastDraftAt, abs(now - last) < Self.draftIntervalSeconds { return }
+        saveDraft()
+    }
+
+    /// Keeps the measurement on disk in case the app gets closed before it is saved. Also called
+    /// when the app leaves the screen, the likeliest moment for that.
+    func saveDraft() {
+        guard draftIsDue, !practice, !saved, let coordinator, let intrinsics = usableIntrinsics,
+              coordinator.timeline.location.count > 0, coordinator.timeline.attitude.count > 0 else { return }
+        draftIsDue = false
+        lastDraftAt = latestCaptureTime?.seconds
+        guard !live.measured.isEmpty else {
+            MeasurementDraftStore.shared.clear()
+            return
+        }
+        let flashes = flashes, transients = transients, timeline = coordinator.timeline
+        let startedAt = sessionStartedAt, excluded = Array(excludedFlashes), minimumHeading = minimumHeadingDegrees
+        MeasurementDraftStore.shared.save {
+            MeasurementDraft(
+                startedAt: startedAt, savedAt: Date(), excludedFlashes: excluded,
+                recording: .capture(
+                    flashes: flashes, transients: transients, timeline: timeline, intrinsics: intrinsics,
+                    cameraToDevice: DeviceFrames.backCameraToDevice, temperatureCelsius: 20,
+                    minimumHeadingDegrees: minimumHeading, compact: true
+                )
+            )
+        }
+    }
+
+    /// The user is done with this measurement: it is saved, or they don't want it.
+    func discardDraft() {
+        draftIsDue = false
+        lastDraftAt = nil
+        if !practice { MeasurementDraftStore.shared.clear() }
+    }
+
+    /// Without location only magnetic north is available, off by the local declination.
+    private var minimumHeadingDegrees: Double { capability == .manualLocation ? 15 : CompassAccuracy.bestSigma }
 
     /// Lights sweep through the picture while the phone is swung around; none of them is a flash.
     private func isTurning(at time: CaptureTimestamp) -> Bool {
@@ -340,6 +418,7 @@ final class MeasurementViewModel: ObservableObject {
             refreshLive()      // that bang is not coming any more
             missedBang = true
         }
+        if draftIsDue { saveDraftIfDue() }
         refreshMotionLocation()
     }
 
@@ -369,9 +448,9 @@ final class MeasurementViewModel: ObservableObject {
             weather: WeatherConditions(temperatureCelsius: 20),
             horizontalAccuracy: accuracy?.horizontal ?? 10,
             verticalAccuracy: accuracy?.vertical ?? 15,
-            // Without location only magnetic north is available, off by the local declination.
-            headingAccuracyDegrees: capability == .manualLocation ? 15 : 6,
-            frameRate: 30
+            headingAccuracyDegrees: 6,
+            frameRate: 30,
+            minimumHeadingDegrees: minimumHeadingDegrees
         )
         let result = await SessionAnalyzer().analyze(
             flashes: flashes, transients: transients,
@@ -388,6 +467,7 @@ final class MeasurementViewModel: ObservableObject {
                     flashes: flashes, transients: transients, timeline: coordinator.timeline,
                     intrinsics: intrinsics, cameraToDevice: DeviceFrames.backCameraToDevice,
                     temperatureCelsius: conditions.weather.temperatureCelsius,
+                    minimumHeadingDegrees: conditions.minimumHeadingDegrees,
                     note: "Live session \(ISO8601DateFormatter().string(from: sessionStartedAt))"
                 ),
                 fileName: "hanabi-radar-recording-\(Int(sessionStartedAt.timeIntervalSince1970)).json"
@@ -418,8 +498,9 @@ final class MeasurementViewModel: ObservableObject {
     /// Sets the observer location by hand (location-denied mode, §21) and feeds it into the
     /// capture timeline as the observer fix, so the estimator can still produce absolute
     /// positions. A manual-grade accuracy keeps the error bars honest.
-    func setManualLocation(_ coordinate: GeodeticCoordinate) {
+    func setManualLocation(_ coordinate: GeodeticCoordinate, altitudeIsKnown: Bool) {
         manualObserver = coordinate
+        manualAltitudeIsKnown = altitudeIsKnown
         manualLocationSet = true
         ingestManualLocation()
     }
@@ -428,7 +509,9 @@ final class MeasurementViewModel: ObservableObject {
         guard let manualObserver, let coordinator else { return }
         coordinator.ingest(location: Timed(
             time: latestCaptureTime ?? CaptureTimestamp(seconds: 0),
-            value: LocationSample(coordinate: manualObserver, horizontalAccuracy: 50, verticalAccuracy: 50)
+            value: LocationSample(
+                coordinate: manualObserver, horizontalAccuracy: 50, verticalAccuracy: manualAltitudeIsKnown ? 50 : -1
+            )
         ))
         refreshMotionLocation()
     }
@@ -438,28 +521,15 @@ final class MeasurementViewModel: ObservableObject {
     /// result (the button disables once saved).
     func save(context: ModelContext) async {
         guard let result = analysis, !saved, !practice else { return }
-        let premium = await purchaseService.isPremium()
-        let store = SessionStore(context: context, retentionLimit: premium ? nil : SessionStore.freeRetentionLimit)
-        let record = MeasurementSessionRecord.from(
-            summary: result.summary,
-            observer: result.observer,
-            startedAt: sessionStartedAt,
-            endedAt: Date(),
-            deviceModel: UIDevice.current.model,
-            appVersion: Self.appVersion,
-            bursts: result.bursts.map(\.summary)
-        )
         do {
-            try store.save(record)
-            savedRecord = record
+            savedRecord = try await SessionSaving.save(
+                result, startedAt: sessionStartedAt, endedAt: Date(), context: context, purchaseService: purchaseService
+            )
             saved = true
+            discardDraft()
         } catch {
             saveError = true
         }
-    }
-
-    private static var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
     }
 
     /// Fresh detectors and empty accumulators for a new measurement session.
@@ -483,6 +553,7 @@ final class MeasurementViewModel: ObservableObject {
         lastAimAt = nil
         sizeChanged = false
         saved = false
+        discardDraft()
     }
 
     private func seedMockMotionLocation(_ coordinator: CaptureCoordinator) {
@@ -504,6 +575,9 @@ final class MeasurementViewModel: ObservableObject {
         let locations = coordinator?.timeline.location.count ?? 0
         if attitudeCount != attitudes { attitudeCount = attitudes }
         if locationCount != locations { locationCount = locations }
+        let compass = coordinator?.timeline.heading.newest?.value.accuracyDegrees
+        let isPoor = compass.map(CompassAccuracy.isPoor) ?? false
+        if compassIsPoor != isPoor { compassIsPoor = isPoor }
         refreshAim()
     }
 

@@ -20,6 +20,16 @@ struct BurstMapPoint: Identifiable, Equatable {
     }
 }
 
+/// An estimated launch site: only ever an area, never a point.
+struct BurstMapSite: Identifiable, Equatable {
+    let id: Int
+    let latitude: Double
+    let longitude: Double
+    let radiusMeters: Double
+
+    var center: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
+}
+
 /// Pure, testable derivation of what the result map should show: the observer, the burst,
 /// its subpoint, and the horizontal 95% circle. Keeping this out of the view means the
 /// map's content is unit-tested rather than trusted to SwiftUI.
@@ -30,6 +40,7 @@ struct BurstMapModel: Equatable {
     let circleRadiusMeters: Double
     /// True when the position is too uncertain to pin a point: only the circle is drawn (§14).
     var isAreaOnly = false
+    private(set) var launchSites: [BurstMapSite] = []
 
     var observer: BurstMapPoint? { points.first { $0.kind == .observer } }
     var subpoint: BurstMapPoint? { points.first { $0.kind == .subpoint } }
@@ -60,10 +71,8 @@ struct BurstMapModel: Equatable {
     /// The map of a saved burst. History keeps no burst coordinates, but direction and distance
     /// from where the user stood give them back.
     static func build(observer: GeodeticCoordinate, summary: BurstSummary) -> BurstMapModel {
-        let azimuth = summary.azimuthDegrees * .pi / 180
-        let below = Geodesy.coordinate(
-            from: observer,
-            enuOffset: Vector3(sin(azimuth) * summary.horizontalMeters, cos(azimuth) * summary.horizontalMeters, 0)
+        let below = Geodesy.point(
+            from: observer, azimuthDegrees: summary.azimuthDegrees, distanceMeters: summary.horizontalMeters
         )
         let radius = summary.radius95Meters ?? summary.horizontalMeters * fallbackRadiusFraction
         return BurstMapModel(
@@ -79,16 +88,31 @@ struct BurstMapModel: Equatable {
         )
     }
 
+    /// Adds the session's launch sites, leaving out those too vague to say anything on a map.
+    mutating func add(_ sites: [LaunchSite], observer: GeodeticCoordinate) {
+        launchSites += sites.filter { $0.radiusMeters <= EstimateReporter.Thresholds().coarseMaxMeters }.map { site in
+            let center = site.coordinate(from: observer)
+            return BurstMapSite(
+                id: site.id, latitude: center.latitude, longitude: center.longitude, radiusMeters: site.radiusMeters
+            )
+        }
+    }
+
     /// For sessions saved without a radius: what a typical compass error of 6 degrees amounts to.
     private static let fallbackRadiusFraction = 0.25
 
     /// A region that comfortably contains every point and the whole 95% circle (with padding
     /// and a sane minimum).
     var region: MKCoordinateRegion {
-        let circleLat = circleRadiusMeters / 111_320
-        let circleLon = circleLat / Swift.max(cos(circleCenterLatitude * .pi / 180), 0.01)
-        let lats = points.map(\.latitude) + [circleCenterLatitude - circleLat, circleCenterLatitude + circleLat]
-        let lons = points.map(\.longitude) + [circleCenterLongitude - circleLon, circleCenterLongitude + circleLon]
+        var lats = points.map(\.latitude), lons = points.map(\.longitude)
+        let circles = [(circleCenterLatitude, circleCenterLongitude, circleRadiusMeters)]
+            + launchSites.map { ($0.latitude, $0.longitude, $0.radiusMeters) }
+        for (latitude, longitude, radius) in circles {
+            let circleLat = radius / 111_320
+            let circleLon = circleLat / Swift.max(cos(latitude * .pi / 180), 0.01)
+            lats += [latitude - circleLat, latitude + circleLat]
+            lons += [longitude - circleLon, longitude + circleLon]
+        }
         let minLat = lats.min() ?? 0, maxLat = lats.max() ?? 0
         let minLon = lons.min() ?? 0, maxLon = lons.max() ?? 0
         let center = CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLon + maxLon) / 2)
@@ -110,6 +134,11 @@ struct BurstMapContent: MapContent {
         MapCircle(center: model.circleCenter, radius: model.circleRadiusMeters)
             .foregroundStyle(Color.orange.opacity(0.22))
             .stroke(Color.orange, lineWidth: 2)
+        ForEach(model.launchSites) { site in
+            MapCircle(center: site.center, radius: site.radiusMeters)
+                .foregroundStyle(Color.clear)
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+        }
         if let observer = model.observer {
             MapPolyline(coordinates: [observer.coordinate, model.circleCenter])
                 .stroke(Color.white.opacity(0.8), lineWidth: 2)
@@ -173,6 +202,13 @@ struct BurstMapView: View {
                 Text("オレンジの円の中に、95%の確率で爆発地点の直下があります。")
             } icon: {
                 Image(systemName: "circle.fill").foregroundStyle(.orange)
+            }
+            if !model.launchSites.isEmpty {
+                Label {
+                    Text("白い破線の円は、打ち上げ場所の推定範囲です。")
+                } icon: {
+                    Image(systemName: "circle.dashed").foregroundStyle(.white)
+                }
             }
             if model.isAreaOnly {
                 Text("誤差が大きいため、地点ではなく範囲だけを表示しています。")

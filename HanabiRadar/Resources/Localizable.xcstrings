@@ -1,6 +1,81 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "打ち上げ場所（推定）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Launch site (estimate)" } }
+      }
+    },
+    "%lld 発がこの上空に集まっています（誤差 半径約 %@）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$lld fireworks opened above this area (give or take %2$@)" } }
+      }
+    },
+    "任意" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Optional" } }
+      }
+    },
+    "白い破線の円は、打ち上げ場所の推定範囲です。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The dashed white circle is the estimated launch area." } }
+      }
+    },
+    "カメラかマイクがほかで使われているため、測定を中断しています。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Paused: something else is using the camera or microphone." } }
+      }
+    },
+    "外部のマイクが使われています。音が遅れて距離がずれるので、イヤホンなどを外してください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "An external microphone is in use. It delays the sound and throws the distance off, so disconnect earphones and the like." } }
+      }
+    },
+    "方位の誤差が大きくなっています。磁石や金属から離し、iPhone を 8 の字に動かしてください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The compass is unreliable right now. Keep away from magnets and metal, and move iPhone in a figure eight." } }
+      }
+    },
+    "%@ に始めた測定です。花火 %lld 発が残っています。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Started %1$@. Fireworks kept: %2$lld." } }
+      }
+    },
+    "破棄" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Discard" } }
+      }
+    },
+    "結果を見る" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "See Result" } }
+      }
+    },
+    "この測定を破棄しますか？" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Discard this measurement?" } }
+      }
+    },
+    "この測定のまとめ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This Session at a Glance" } }
+      }
+    },
+    "最も多かった1分間" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Busiest minute" } }
+      }
+    },
+    "測れた花火の数の移り変わり" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Fireworks measured over time" } }
+      }
+    },
+    "%lld 分" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld min" } }
+      }
+    },
     "開いた大きさ（目安）" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Size when open (rough)" } }

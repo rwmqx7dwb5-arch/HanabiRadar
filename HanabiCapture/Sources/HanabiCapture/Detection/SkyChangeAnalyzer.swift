@@ -30,6 +30,8 @@ public final class SkyChangeAnalyzer {
         public var bloomSeconds = 1.5
         /// Fewer lit cells than this are no basis for a size.
         public var minBloomCells = 5
+        /// After a pause (s) in the pictures, e.g. a phone call, the old ones show another scene.
+        public var maxGapSeconds = 0.5
 
         public init() {}
     }
@@ -69,7 +71,8 @@ public final class SkyChangeAnalyzer {
     /// Feeds one frame: row-major 8-bit luma, at least `width * height` elements.
     public func process(luma: [UInt8], width: Int, height: Int, time: CaptureTimestamp) -> FrameLuminanceSample {
         guard width > 0, height > 0, luma.count >= width * height else { return Self.dark(time) }
-        if size.width != width || size.height != height {
+        let paused = history.last.map { time.seconds - $0.time.seconds > config.maxGapSeconds } ?? false
+        if paused || size.width != width || size.height != height {
             history.removeAll()
             opening = nil
             size = (width, height)

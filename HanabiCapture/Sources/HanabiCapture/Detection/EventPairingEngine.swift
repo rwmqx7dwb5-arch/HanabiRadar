@@ -72,25 +72,25 @@ public struct EventPairingEngine: Sendable {
         config: PairingConfig = PairingConfig()
     ) -> [PairedBurst] {
         let ordered = flashes.sorted { $0.onsetTime.seconds < $1.onsetTime.seconds }
-        let usualDelay = usualDelay(flashes: ordered, audio: audio, config: config)
+        let heard = Heard(audio)
+        let options = ordered.map { candidates(for: $0, heard: heard, config: config) }
+        let usualDelay = usualDelay(options, config: config)
         var usedAudio: Set<Int> = []
         var results: [Int: PairedBurst] = [:]
 
         // Flashes that fit the usual delay choose first, so a stray flash can't take their bang.
         if let usualDelay {
-            for (index, flash) in ordered.enumerated() {
-                let all = candidates(for: flash, audio: audio, config: config)
-                let fitting = all.filter {
+            for (index, all) in options.enumerated() {
+                let fitting = all.first {
                     !usedAudio.contains($0.audioIndex)
                         && abs($0.pairing.deltaT - usualDelay) <= config.delayTolerance
                 }
-                guard let chosen = fitting.first else { continue }
+                guard let chosen = fitting else { continue }
                 usedAudio.insert(chosen.audioIndex)
                 results[index] = burst(chosen, among: all)
             }
         }
-        for (index, flash) in ordered.enumerated() where results[index] == nil {
-            let all = candidates(for: flash, audio: audio, config: config)
+        for (index, all) in options.enumerated() where results[index] == nil {
             guard var chosen = all.first(where: { !usedAudio.contains($0.audioIndex) }) else { continue }
             usedAudio.insert(chosen.audioIndex)
             // It disagrees with the rest of the session: possible (another site), but doubtful.
@@ -105,14 +105,36 @@ public struct EventPairingEngine: Sendable {
         var pairing: BurstPairing
     }
 
+    /// The bangs in time order. A flash can only belong to those of the next half minute, so a
+    /// long show doesn't take longer and longer to pair.
+    private struct Heard {
+        let bangs: [(index: Int, transient: AudioTransientCandidate)]
+
+        init(_ audio: [AudioTransientCandidate]) {
+            bangs = audio.enumerated().map { (index: $0.offset, transient: $0.element) }
+                .sorted { $0.transient.onsetTime < $1.transient.onsetTime }
+        }
+
+        /// Position of the first bang at `seconds` or later.
+        func firstPosition(from seconds: Double) -> Int {
+            var low = 0, high = bangs.count
+            while low < high {
+                let middle = (low + high) / 2
+                if bangs[middle].transient.onsetTime.seconds < seconds { low = middle + 1 } else { high = middle }
+            }
+            return low
+        }
+    }
+
     /// Every plausible bang for `flash`, best first.
-    private func candidates(
-        for flash: FlashCandidate, audio: [AudioTransientCandidate], config: PairingConfig
-    ) -> [Candidate] {
+    private func candidates(for flash: FlashCandidate, heard: Heard, config: PairingConfig) -> [Candidate] {
         var found: [Candidate] = []
-        for (index, transient) in audio.enumerated() {
+        // A little early; the exact limits are checked below.
+        let start = heard.firstPosition(from: flash.onsetTime.seconds + config.minDeltaT - 0.001)
+        for (index, transient) in heard.bangs[start...] {
             let deltaT = transient.onsetTime.seconds - flash.onsetTime.seconds
-            guard deltaT >= config.minDeltaT, deltaT <= config.maxDeltaT else { continue }
+            guard deltaT <= config.maxDeltaT else { break }
+            guard deltaT >= config.minDeltaT else { continue }
             found.append(Candidate(audioIndex: index, pairing: BurstPairing(
                 flash: flash, audio: transient, deltaT: deltaT,
                 pairingConfidence: confidence(flash: flash, audio: transient)
@@ -135,26 +157,23 @@ public struct EventPairingEngine: Sendable {
 
     /// The delay most flashes agree on, or nil when too few do. Each flash votes once per 0.1 s
     /// bin, with its best bang within the tolerance; the best-supported bin wins.
-    private func usualDelay(
-        flashes: [FlashCandidate], audio: [AudioTransientCandidate], config: PairingConfig
-    ) -> Double? {
+    private func usualDelay(_ options: [[Candidate]], config: PairingConfig) -> Double? {
         let step = 0.1
-        guard flashes.count >= config.minConsistentFlashes, config.maxDeltaT > config.minDeltaT else { return nil }
+        guard options.count >= config.minConsistentFlashes, config.maxDeltaT > config.minDeltaT else { return nil }
         let binCount = Int(((config.maxDeltaT - config.minDeltaT) / step).rounded(.up)) + 1
         var scores = [Double](repeating: 0, count: binCount)
         var supports = [Int](repeating: 0, count: binCount)
 
-        for flash in flashes {
+        for candidates in options where !candidates.isEmpty {
             var votes = [Double](repeating: 0, count: binCount)
-            for transient in audio {
-                let deltaT = transient.onsetTime.seconds - flash.onsetTime.seconds
-                guard deltaT >= config.minDeltaT, deltaT <= config.maxDeltaT else { continue }
+            for candidate in candidates {
+                let deltaT = candidate.pairing.deltaT
                 let low = (deltaT - config.delayTolerance - config.minDeltaT) / step
                 let high = (deltaT + config.delayTolerance - config.minDeltaT) / step
                 let first = Swift.max(0, Int(low.rounded(.up)))
                 let last = Swift.min(binCount - 1, Int(high.rounded(.down)))
                 guard first <= last else { continue }
-                let weight = confidence(flash: flash, audio: transient)
+                let weight = candidate.pairing.pairingConfidence
                 for bin in first...last { votes[bin] = Swift.max(votes[bin], weight) }
             }
             for bin in votes.indices where votes[bin] > 0 {

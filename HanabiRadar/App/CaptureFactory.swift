@@ -29,7 +29,7 @@ enum CaptureFactory {
             )
         }
         return CaptureCoordinator(
-            capacity: 1800,
+            capacity: 7200,       // two hours of location and compass readings, one a second
             // Two hours at 50 Hz (about 17 MB), longer than a fireworks show: the attitude at the
             // moment of every flash must still be there when the session is analyzed.
             attitudeCapacity: 360_000,

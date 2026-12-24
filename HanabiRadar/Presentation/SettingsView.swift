@@ -159,6 +159,7 @@ struct SettingsScreen: View {
     var body: some View {
         SettingsView(onDeleteAllData: {
             try? SessionStore(context: context, retentionLimit: nil).deleteAll()
+            LeftoverMeasurement.shared.discard()
         })
     }
 }

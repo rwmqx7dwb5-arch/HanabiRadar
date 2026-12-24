@@ -64,6 +64,7 @@ struct RootView: View {
             })
             .preferredColorScheme(.dark)
         }
+        .task { await LeftoverMeasurement.shared.look() }
         .onAppear {
             if AppLaunch.forceOnboarding || !(onboardingCompleted || AppLaunch.isUITest) {
                 showingOnboarding = true
