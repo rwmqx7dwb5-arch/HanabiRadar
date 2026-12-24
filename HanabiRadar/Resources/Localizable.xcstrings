@@ -58,7 +58,7 @@
     },
     "%@ – %@ の間（95％の確率）" : {
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Between %1$@ and %2$@ (95% likely)" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Between %1$@ and %2$@ (95%% likely)" } }
       }
     },
     "信頼度" : {

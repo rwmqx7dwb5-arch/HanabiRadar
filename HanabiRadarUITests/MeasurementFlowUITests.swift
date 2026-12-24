@@ -98,6 +98,7 @@ final class MeasurementFlowUITests: XCTestCase {
         snapshot("17-history")
         app.byID("history-map-toggle").tap()
         XCTAssertTrue(app.byID("history-map-session").waitForExistence(timeout: 15), "the map names the newest session")
+        Thread.sleep(forTimeInterval: 3)       // map tiles
         snapshot("17-history-map")
     }
 
@@ -175,6 +176,10 @@ final class MeasurementFlowUITests: XCTestCase {
         snapshot("41-en-measure")
         app.byID("analyze-button").tap()
         XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS '95% likely'")).firstMatch.exists,
+            "the percent sign must survive formatting"
+        )
         snapshot("42-en-result")
     }
 

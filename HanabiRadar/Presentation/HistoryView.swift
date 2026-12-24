@@ -189,14 +189,14 @@ private struct HistoryTotals: View {
 }
 
 /// Where the saved sessions were measured. Choosing a place shows its session below the map.
-private struct HistoryMap: View {
+struct HistoryMap: View {
     let sessions: [MeasurementSessionRecord]
     let metric: Bool
 
     @State private var selection: UUID?
 
     var body: some View {
-        Map(selection: $selection) {
+        Map(initialPosition: .region(Self.region(holding: sessions)), selection: $selection) {
             ForEach(sessions, id: \.id) { session in
                 Marker(
                     title(session), systemImage: "sparkles",
@@ -222,6 +222,20 @@ private struct HistoryMap: View {
         }
         // The newest one, so the map never opens without saying what it shows.
         .onAppear { if selection == nil { selection = sessions.first?.id } }
+    }
+
+    /// Holds every place, and never so close that the surroundings can't be recognized.
+    static func region(holding sessions: [MeasurementSessionRecord]) -> MKCoordinateRegion {
+        let latitudes = sessions.map(\.latitude), longitudes = sessions.map(\.longitude)
+        let south = latitudes.min() ?? 0, north = latitudes.max() ?? 0
+        let west = longitudes.min() ?? 0, east = longitudes.max() ?? 0
+        return MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: (south + north) / 2, longitude: (west + east) / 2),
+            span: MKCoordinateSpan(
+                latitudeDelta: min(max((north - south) * 1.6, 0.05), 170),
+                longitudeDelta: min(max((east - west) * 1.6, 0.05), 350)
+            )
+        )
     }
 
     private func title(_ session: MeasurementSessionRecord) -> String {
