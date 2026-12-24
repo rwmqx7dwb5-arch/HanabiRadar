@@ -153,7 +153,7 @@ struct HistoryMonth: Identifiable {
 }
 
 /// What the saved sessions add up to.
-private struct HistoryTotals: View {
+struct HistoryTotals: View {
     let sessions: [MeasurementSessionRecord]
     let metric: Bool
 

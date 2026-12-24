@@ -210,6 +210,10 @@ struct SkyScene: View, Animatable {
             )
         }
         guard showsCompass else { return }
+        // The tower's name is written on the ground too; a direction there would run into it.
+        let towerName = towerFoot(layout, projection).map {
+            CGRect(x: Double($0.x) - 44, y: Double($0.y) - 6, width: 88, height: 30)
+        }
         let feet = projection.point(user)
         let figure = CGRect(x: Double(feet.x) - 16, y: Double(feet.y) - 42, width: 32, height: 54)
         for (index, name) in Formatting.cardinalNames().enumerated() {
@@ -219,7 +223,7 @@ struct SkyScene: View, Animatable {
             }
             // One ring further out where the user's figure stands in the way.
             let point = figure.contains(onRing(1)) ? onRing(2) : onRing(1)
-            guard bounds.contains(point) else { continue }
+            guard bounds.contains(point), towerName?.contains(point) != true else { continue }
             context.draw(
                 Text(verbatim: name).font(.caption.bold())
                     .foregroundStyle(index == 0 ? Theme.sky.opacity(flatness) : .white.opacity(0.55 * flatness)),
@@ -228,13 +232,19 @@ struct SkyScene: View, Animatable {
         }
     }
 
+    /// Where the tower stands, when the scene has room for it.
+    private func towerFoot(_ layout: SceneLayout, _ projection: SceneProjection) -> CGPoint? {
+        let height = Self.towerMeters * projection.scale * cos(projection.pitch)
+        guard height >= 24, camera.pitchDegrees < 60, layout.radius * projection.scale >= 75,
+              Self.towerMeters <= layout.halfHeight * 2.4 else { return nil }
+        return projection.point(.init(east: layout.focus.east * 0.9, north: layout.focus.north * 0.9))
+    }
+
     /// A faint outline of Tokyo Tower at the same scale, when it is big enough to recognize.
     private func drawTower(_ layout: SceneLayout, _ projection: SceneProjection, in context: GraphicsContext) {
         let height = Self.towerMeters * projection.scale * cos(projection.pitch)
         let fade = min(max((60 - camera.pitchDegrees) / 25, 0), 1)
-        guard height >= 24, fade > 0, layout.radius * projection.scale >= 75,
-              Self.towerMeters <= layout.halfHeight * 2.4 else { return }
-        let foot = projection.point(.init(east: layout.focus.east * 0.9, north: layout.focus.north * 0.9))
+        guard let foot = towerFoot(layout, projection) else { return }
         let half = Self.towerMeters * projection.scale * 0.14
         func at(_ dx: Double, _ up: Double) -> CGPoint {
             CGPoint(x: Double(foot.x) + dx * half, y: Double(foot.y) - up * height)

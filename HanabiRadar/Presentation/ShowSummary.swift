@@ -74,7 +74,10 @@ struct ShowSummaryCard: View {
         VStack(alignment: .leading, spacing: 14) {
             CardTitle("この測定のまとめ")
             if !statistics.bins.isEmpty {
-                chart
+                // With never more than one burst to a bar, the chart shows nothing to compare.
+                if statistics.bins.contains(where: { $0.count > 1 }) {
+                    chart
+                }
                 if let busiest = statistics.busiestMinute {
                     ValueRow("最も多かった1分間", String(localized: "\(busiest) 発"))
                 }

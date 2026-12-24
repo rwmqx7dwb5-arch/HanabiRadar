@@ -96,6 +96,10 @@ final class MeasurementFlowUITests: XCTestCase {
         app.swipeUp()
         XCTAssertLessThan(headline.frame.minY, before - 100, "the page scrolls")
         snapshot("16-session-detail-summary")
+        app.scrollTo("section-show").tap()
+        XCTAssertTrue(app.byID("show-summary").waitForExistence(timeout: 5))
+        snapshot("16-session-detail-show")
+        app.scrollTo("section-map").tap()
         app.swipeUp()
         snapshot("16-session-detail-map")
         // The real launch site is pointed out, compared, and taken back.
@@ -164,7 +168,7 @@ final class MeasurementFlowUITests: XCTestCase {
     }
 
     func testAnUnsavedMeasurementIsOfferedAgain() {
-        let app = launch(["-seed-leftover"])
+        let app = launch(["-seed-leftover", "-demo-capture"])
         XCTAssertTrue(app.byID("open-leftover").waitForExistence(timeout: 30), "it is offered on the home screen")
         snapshot("50-leftover-home")
         app.byID("open-leftover").tap()
@@ -173,6 +177,19 @@ final class MeasurementFlowUITests: XCTestCase {
         app.byID("save-leftover").tap()
         XCTAssertTrue(app.byID("latest-session").waitForExistence(timeout: 15), "it is in the history now")
         XCTAssertFalse(app.byID("open-leftover").exists)
+
+        // With a second measurement the home screen starts to add them up.
+        app.byID("go-measurement").tap()
+        XCTAssertTrue(app.byID("live-distance").waitForExistence(timeout: 30))
+        app.byID("analyze-button").tap()
+        XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
+        app.byID("save-to-history").tap()
+        let finish = app.byID("finish-measurement")
+        XCTAssertTrue(finish.waitForExistence(timeout: 10))
+        finish.tap()
+        XCTAssertTrue(app.byID("latest-session").waitForExistence(timeout: 15))
+        app.swipeUp()
+        snapshot("52-home-records")
     }
 
     func testAnUnsavedMeasurementCanBeDiscarded() {
@@ -240,17 +257,22 @@ final class MeasurementFlowUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         snapshot("02-sample-side")
         app.swipeUp()
-        snapshot("02-sample-summary")
-        _ = app.scrollTo("result-map-link")
         snapshot("02-sample-facts")
-        XCTAssertTrue(app.byID("show-summary").exists)
+        app.scrollTo("section-show").tap()
+        XCTAssertTrue(app.byID("show-summary").waitForExistence(timeout: 5))
+        snapshot("02-sample-summary")
+        app.scrollTo("section-map").tap()
+        XCTAssertTrue(app.scrollTo("result-map-link").exists)
         XCTAssertTrue(app.byID("launch-site").exists)
+        snapshot("02-sample-map")
+        app.scrollTo("section-burst").tap()
         app.scrollTo("result-numbers").tap()
         app.swipeUp()
         snapshot("03-sample-middle")
         app.swipeUp()
         snapshot("04-sample-bottom")
-        // A record further down leads back to its burst.
+        // A record in the summary leads back to its burst.
+        app.scrollTo("section-show").tap()
         let record = app.byID("show-summary").buttons.firstMatch
         record.tap()
         Thread.sleep(forTimeInterval: 1)

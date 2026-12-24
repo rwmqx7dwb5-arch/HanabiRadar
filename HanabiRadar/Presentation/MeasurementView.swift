@@ -162,7 +162,7 @@ struct MeasurementView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 10) {
+        HStack(alignment: .top, spacing: 10) {
             Button {
                 if model.hasUnsavedMeasurements { confirmingClose = true } else { leave() }
             } label: {
@@ -203,7 +203,7 @@ struct MeasurementView: View {
             Button {
                 isDimmed.toggle()
             } label: {
-                OverlayIconLabel(symbol: isDimmed ? "moon.fill" : "moon")
+                OverlayIconLabel(symbol: isDimmed ? "moon.fill" : "moon", caption: "減光")
             }
             .accessibilityLabel(Text("画面を暗くする"))
             .accessibilityValue(isDimmed ? Text("オン") : Text("オフ"))
@@ -212,7 +212,7 @@ struct MeasurementView: View {
                 Button {
                     if model.hasUnsavedMeasurements { confirmingRestart = true } else { model.restartDetection() }
                 } label: {
-                    OverlayIconLabel(symbol: "arrow.counterclockwise")
+                    OverlayIconLabel(symbol: "arrow.counterclockwise", caption: "やり直す")
                 }
                 .disabled(model.analyzing)
                 .accessibilityLabel(Text("最初から測り直す"))
@@ -272,7 +272,11 @@ struct MeasurementView: View {
     // MARK: - Bottom panel
 
     private var controlPanel: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 10) {
+            // Left out in landscape, where the panel has no height to spare.
+            if showsSoundTrack, verticalSizeClass != .compact {
+                MeasurementSteps(phase: model.phase)
+            }
             readout
             if showsSoundTrack {
                 SoundTrack(
@@ -282,7 +286,7 @@ struct MeasurementView: View {
             }
             actions
         }
-        .padding(18)
+        .padding(14)
         .frame(maxWidth: 520)
         .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 28))
         .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(.white.opacity(0.14)))
@@ -544,6 +548,42 @@ struct MeasurementView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 14))
         .accessibilityIdentifier("sensor-card")
+    }
+}
+
+/// Where the measurement of one firework stands: light, then sound, then the distance. The panel
+/// says the same in words, so this is left out for VoiceOver.
+private struct MeasurementSteps: View {
+    let phase: MeasurementPhase
+
+    private var current: Int {
+        switch phase {
+        case .waitingForBang: return 1
+        case .ready, .analyzing: return 2
+        default: return 0
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            step(0, "光")
+            step(1, "音")
+            step(2, "距離")
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// A short bar with its name: the panel has to stay low enough to leave the aim point clear.
+    private func step(_ index: Int, _ title: LocalizedStringKey) -> some View {
+        VStack(spacing: 3) {
+            Capsule()
+                .fill(index <= current ? Theme.ember : Color.white.opacity(0.18))
+                .frame(height: 3)
+            Text(title)
+                .font(.caption2.weight(.bold))
+                .lineLimit(1)
+                .foregroundStyle(index == current ? Theme.ember : Color.white.opacity(0.55))
+        }
     }
 }
 

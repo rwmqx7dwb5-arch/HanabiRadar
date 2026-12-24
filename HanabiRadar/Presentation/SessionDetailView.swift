@@ -11,6 +11,7 @@ struct SessionDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var selectedID: Int?
+    @State private var section = ResultSection.burst
     @State private var naming = false
     @State private var confirmingDelete = false
     @State private var choosingSite = false
@@ -26,19 +27,21 @@ struct SessionDetailView: View {
                         burstCards(bursts, selected: selected) { id in
                             withAnimation(.snappy) {
                                 selectedID = id
+                                section = .burst
                                 proxy.scrollTo(Self.storyID, anchor: .top)
                             }
                         }
                     } else {
                         summaryCard
                         observerCard
+                        recordCard
                     }
-                    recordCard
                 }
                 .padding()
             }
         }
         .background(NightBackground())
+        .opaqueTopEdge()
         .focusedScreen()
         .navigationTitle(session.title.map { Text(verbatim: $0) } ?? dateText)
         .navigationBarTitleDisplayMode(.inline)
@@ -64,6 +67,7 @@ struct SessionDetailView: View {
             )
         }
         .sensoryFeedback(.selection, trigger: selectedID)
+        .sensoryFeedback(.selection, trigger: section)
         .accessibilityIdentifier("session-detail")
     }
 
@@ -124,18 +128,26 @@ struct SessionDetailView: View {
             withAnimation(.snappy) { selectedID = id }
         }
         .id(Self.storyID)
-        if let statistics = ShowStatistics(bursts) {
-            ShowSummaryCard(statistics: statistics, metric: metric, onSelect: onShow)
+        SectionSwitcher(sections: ResultSection.allCases, selection: section) { section = $0 }
+        switch section {
+        case .burst:
+            BurstFacts(summary: selected, metric: metric)
+        case .show:
+            if let statistics = ShowStatistics(bursts) {
+                ShowSummaryCard(statistics: statistics, metric: metric, onSelect: onShow)
+            }
+            recordCard
+        case .map:
+            BurstMapCard(model: mapModel(of: selected, sites: sites))
+                .id(MapKey(burstID: selected.id, site: session.knownSite))
+            if !sites.isEmpty {
+                LaunchSiteCard(sites: sites, metric: metric)
+            }
+            SiteCheckCard(
+                check: session.siteCheck, metric: metric,
+                onChoose: { choosingSite = true }, onUndo: { setKnownSite(nil) }
+            )
         }
-        BurstMapCard(model: mapModel(of: selected, sites: sites))
-            .id(MapKey(burstID: selected.id, site: session.knownSite))
-        if !sites.isEmpty {
-            LaunchSiteCard(sites: sites, metric: metric)
-        }
-        SiteCheckCard(
-            check: session.siteCheck, metric: metric,
-            onChoose: { choosingSite = true }, onUndo: { setKnownSite(nil) }
-        )
     }
 
     /// What the small map shows; it has to be made anew for each.

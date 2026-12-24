@@ -1500,6 +1500,41 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimation engine" } }
       }
+    },
+    "この花火" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This burst" } }
+      }
+    },
+    "全体" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Whole session" } }
+      }
+    },
+    "これまでの記録" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your records" } }
+      }
+    },
+    "減光" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dim" } }
+      }
+    },
+    "やり直す" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Restart" } }
+      }
+    },
+    "光" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Light" } }
+      }
+    },
+    "音" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sound" } }
+      }
     }
   },
   "version" : "1.0"

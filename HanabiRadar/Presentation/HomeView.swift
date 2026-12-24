@@ -30,7 +30,9 @@ struct HomeView: View {
                         .padding(.top, 8)
                     leftoverCard
                     latestSession(latest)
-                        .padding(.bottom, 8)
+                    if sessions.count > 1 {
+                        records
+                    }
                 } else {
                     leftoverCard
                         .padding(.top, 8)
@@ -117,6 +119,26 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("latest-session")
+        }
+    }
+
+    /// What has been collected so far, and the measurements before the latest.
+    private var records: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("これまでの記録")
+                .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
+            HistoryTotals(sessions: sessions, metric: metric)
+                .cardStyle()
+            ForEach(sessions.dropFirst().prefix(2), id: \.id) { session in
+                NavigationLink {
+                    SessionDetailView(session: session, metric: metric)
+                } label: {
+                    SessionRow(session: session, metric: metric)
+                        .cardStyle()
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 

@@ -24,6 +24,7 @@ final class MapSmokeUITests: XCTestCase {
         sample.tap()
         XCTAssertTrue(element(app, "result-view").waitForExistence(timeout: 10))
 
+        app.scrollTo("section-map").tap()
         let mapLink = app.scrollTo("result-map-link")
         XCTAssertTrue(mapLink.exists, "The result should link to the map")
         mapLink.tap()

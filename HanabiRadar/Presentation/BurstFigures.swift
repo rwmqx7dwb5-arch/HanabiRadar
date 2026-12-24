@@ -2,9 +2,9 @@ import SwiftUI
 import MapKit
 import HanabiCore
 
-/// One burst told from top to bottom: how far and how sure, the session's bursts to choose from,
-/// where they stood in the sky, and what else is known. Shown both for a new result and for a
-/// saved session.
+/// The head of a burst's story: how far and how sure, the session's bursts to choose from, and
+/// where they stood in the sky. Shown both for a new result and for a saved session; what else is
+/// known follows in the sections below it.
 struct BurstStory<Accessory: View>: View {
     let bursts: [BurstSummary]
     let selected: BurstSummary
@@ -25,16 +25,19 @@ struct BurstStory<Accessory: View>: View {
                 bursts: bursts, selectedID: selected.id, metric: metric, allowsHaptics: allowsHaptics, onSelect: onSelect
             )
             .padding(.horizontal, -16)
-            BurstFacts(summary: selected, metric: metric)
         }
     }
 
     private var headline: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("花火までの距離（推定）")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("result-view")
+            HStack(alignment: .firstTextBaseline) {
+                Text("花火までの距離（推定）")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("result-view")
+                Spacer(minLength: 8)
+                ConfidenceBadge(category: selected.confidenceCategory)
+            }
             Text(verbatim: length(selected.distanceMeters))
                 .font(.system(size: 68, weight: .bold, design: .rounded))
                 .minimumScaleFactor(0.5)
@@ -43,12 +46,8 @@ struct BurstStory<Accessory: View>: View {
                 .contentTransition(.numericText())
             Text("\(length(selected.distanceLow95)) – \(length(selected.distanceHigh95)) の間（95％の確率）")
                 .font(.subheadline)
-            HStack {
-                ConfidenceBadge(category: selected.confidenceCategory)
-                Spacer()
-                accessory
-            }
-            .padding(.top, 6)
+            accessory
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
@@ -71,7 +70,7 @@ extension BurstStory where Accessory == EmptyView {
 }
 
 /// The other figures of a burst, each with something people can picture.
-private struct BurstFacts: View {
+struct BurstFacts: View {
     let summary: BurstSummary
     let metric: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -157,6 +156,61 @@ private struct FactTile: View {
     }
 }
 
+/// What can be looked at below the scene, one at a time so no screen runs on for pages.
+enum ResultSection: String, CaseIterable, Identifiable {
+    case burst, show, map
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .burst: return "この花火"
+        case .show: return "全体"
+        case .map: return "地図"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .burst: return "sparkle"
+        case .show: return "chart.bar"
+        case .map: return "map"
+        }
+    }
+}
+
+struct SectionSwitcher: View {
+    let sections: [ResultSection]
+    let selection: ResultSection
+    let onSelect: (ResultSection) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(sections) { section in
+                let isSelected = section == selection
+                Button {
+                    onSelect(section)
+                } label: {
+                    Label(section.title, systemImage: section.symbol)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .foregroundStyle(isSelected ? Theme.ink : Color.white.opacity(0.8))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(isSelected ? Theme.ember : Color.clear, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("section-\(section.rawValue)")
+            }
+        }
+        .padding(4)
+        .background(Theme.cardFill, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.cardStroke))
+    }
+}
+
 /// Icon and words together, so the level never depends on color alone.
 struct ConfidenceBadge: View {
     let category: ConfidenceCategory
@@ -169,6 +223,8 @@ struct ConfidenceBadge: View {
             Image(systemName: ConfidenceStyle.symbol(category))
         }
         .font(.subheadline.weight(.semibold))
+        .lineLimit(1)
+        .fixedSize()
         .foregroundStyle(color)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

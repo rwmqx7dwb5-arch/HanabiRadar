@@ -112,15 +112,27 @@ struct PrimaryButtonStyle: ButtonStyle {
 /// A round icon button that stays legible on top of the camera picture.
 struct OverlayIconLabel: View {
     let symbol: String
+    /// Says what the button does, for icons that don't say it themselves.
+    var caption: LocalizedStringKey?
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.headline)
-            .foregroundStyle(.white)
-            .frame(width: 44, height: 44)
-            .background(.black.opacity(0.5), in: Circle())
-            .overlay(Circle().strokeBorder(.white.opacity(0.16)))
-            .contentShape(Circle())
+        VStack(spacing: 3) {
+            Image(systemName: symbol)
+                .font(.headline)
+                .frame(width: 44, height: 44)
+                .background(.black.opacity(0.5), in: Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.16)))
+            if let caption {
+                Text(caption)
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .shadow(color: .black, radius: 3)
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(minWidth: 44)
+        .contentShape(Rectangle())
     }
 }
 
@@ -187,6 +199,16 @@ extension View {
     /// A screen of its own subject: the floating tab bar would only cover its content.
     func focusedScreen() -> some View {
         toolbar(.hidden, for: .tabBar)
+    }
+
+    /// Keeps the title readable while a long screen scrolls beneath the navigation bar.
+    @ViewBuilder
+    func opaqueTopEdge() -> some View {
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
+        }
     }
 
     /// Actions that stay at the bottom while the screen scrolls away beneath them.
