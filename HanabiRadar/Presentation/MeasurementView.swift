@@ -602,6 +602,7 @@ private struct MeasurementResultSheet: View {
             ResultView(
                 result: result, metric: metric, recording: model.practice ? nil : model.recording,
                 sampleNotice: model.practice ? "これは練習です。実際の測定結果ではありません。" : nil,
+                title: model.practice ? "練習の結果" : "結果",
                 onExclude: model.saved ? nil : { model.exclude(burstID: $0) }
             )
                 .safeAreaInset(edge: .bottom) { bottomBar }
@@ -624,8 +625,7 @@ private struct MeasurementResultSheet: View {
             Button("練習を終える", action: onFinish)
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("finish-practice")
-                .padding()
-                .background(.ultraThinMaterial)
+                .nightBar()
         } else {
             saveBar
         }
@@ -664,8 +664,7 @@ private struct MeasurementResultSheet: View {
                 .accessibilityIdentifier("save-to-history")
             }
         }
-        .padding()
-        .background(.ultraThinMaterial)
+        .nightBar()
     }
 }
 

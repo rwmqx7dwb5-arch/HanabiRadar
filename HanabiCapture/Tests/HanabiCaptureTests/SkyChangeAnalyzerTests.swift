@@ -117,6 +117,26 @@ final class SkyChangeAnalyzerTests: XCTestCase {
         }
     }
 
+    func testTwoBurstsAtOnceAreNotTakenForOneBetweenThem() throws {
+        let large = Burst(time: 1, x: 24, y: 22, radius: 13), small = Burst(time: 1, x: 74, y: 24, radius: 7)
+        let result = watch(Sky(bursts: [large, small], lamps: Self.lamps), seconds: 3)
+        let flash = try XCTUnwrap(result.flashes.first)
+        XCTAssertEqual(flash.centroid.x, 24.5 / 96, accuracy: 0.03, "it points at the larger one")
+        let bloom = try XCTUnwrap(result.blooms.first)
+        XCTAssertEqual(bloom.width, 26.0 / 96, accuracy: 0.05, "and measures only that one")
+    }
+
+    func testTheSparksOfOneShellStayTogether() throws {
+        // A ring of single sparks, as an open chrysanthemum looks.
+        let sparks = (0..<20).map { index -> Burst in
+            let angle = Double(index) / 20 * 2 * Double.pi
+            return Burst(time: 1, x: 48 + 14 * cos(angle), y: 26 + 14 * sin(angle), radius: 1.5)
+        }
+        let flash = try XCTUnwrap(watch(Sky(bursts: sparks), seconds: 3).flashes.first)
+        XCTAssertEqual(flash.centroid.x, 48.5 / 96, accuracy: 0.03)
+        XCTAssertEqual(flash.centroid.y, 26.5 / 54, accuracy: 0.05)
+    }
+
     func testLightsAloneAreNoFlash() {
         XCTAssertTrue(watch(Sky(lamps: Self.lamps, shake: 1), seconds: 3).flashes.isEmpty)
         XCTAssertTrue(watch(Sky(lamps: Self.lamps, pan: 8), seconds: 3).flashes.isEmpty)

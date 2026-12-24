@@ -172,6 +172,14 @@ enum Formatting {
         "\(compassName(degrees, language: language)) \(Int(normalizedDegrees(degrees).rounded()) % 360)°"
     }
 
+    /// How far a direction was turned, e.g. "右へ 12°".
+    static func turn(degrees: Double, language: Language = .current) -> String {
+        let size = Int(abs(degrees).rounded())
+        guard size > 0 else { return language == .ja ? "なし" : "None" }
+        if language == .ja { return "\(degrees > 0 ? "右" : "左")へ \(size)°" }
+        return "\(size)° to the \(degrees > 0 ? "right" : "left")"
+    }
+
     /// The nearest of the eight compass directions, e.g. "北東".
     static func compassName(_ degrees: Double, language: Language = .current) -> String {
         compassNames(language)[Int((normalizedDegrees(degrees) / 45).rounded()) % 8]
@@ -265,6 +273,16 @@ enum Formatting {
         }
         let base = summary.isHeightAboveGround ? "above ground" : "above me"
         return "Fireworks ≈\(range) away, ≈\(height) \(base) (estimates) — Hanabi Radar"
+    }
+
+    /// The whole show in a line, without coordinates or direction like the text above.
+    static func shareText(show: ShowStatistics, metric: Bool, language: Language = .current) -> String {
+        let near = distance(meters: show.nearest.distanceMeters, metric: metric)
+        let far = distance(meters: show.farthest.distanceMeters, metric: metric)
+        let height = distance(meters: show.highest.heightMeters, metric: metric)
+        return language == .ja
+            ? "花火 \(show.count) 発を測りました。距離は \(near)〜\(far)、いちばん高い花火は約 \(height)（いずれも推定）— Hanabi Radar"
+            : "Measured \(show.count) fireworks, \(near) to \(far) away, the highest at ≈\(height) (estimates) — Hanabi Radar"
     }
 
     /// Temperature formatted in the user's preferred unit (°C default, °F optional).

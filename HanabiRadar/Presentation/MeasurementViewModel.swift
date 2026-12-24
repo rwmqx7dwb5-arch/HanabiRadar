@@ -414,7 +414,7 @@ final class MeasurementViewModel: ObservableObject {
             sizeChanged = false
             refreshLive()
         }
-        if let pending = live.pendingFlashSeconds, seconds - pending > LiveMeasurements.maxWaitSeconds {
+        if let pending = live.pendingFlashSeconds, seconds - pending > live.waitSeconds {
             refreshLive()      // that bang is not coming any more
             missedBang = true
         }

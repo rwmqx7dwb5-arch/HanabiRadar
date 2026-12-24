@@ -7,6 +7,7 @@ enum BurstMapPointKind: String, Sendable, Equatable {
     case observer     // 観測地点
     case burst        // 爆発地点（推定・空中）
     case subpoint     // 爆発地点の直下（推定）
+    case knownSite    // ユーザーが選んだ打ち上げ場所
 }
 
 struct BurstMapPoint: Identifiable, Equatable {
@@ -34,7 +35,7 @@ struct BurstMapSite: Identifiable, Equatable {
 /// its subpoint, and the horizontal 95% circle. Keeping this out of the view means the
 /// map's content is unit-tested rather than trusted to SwiftUI.
 struct BurstMapModel: Equatable {
-    let points: [BurstMapPoint]
+    private(set) var points: [BurstMapPoint]
     let circleCenterLatitude: Double
     let circleCenterLongitude: Double
     let circleRadiusMeters: Double
@@ -44,6 +45,7 @@ struct BurstMapModel: Equatable {
 
     var observer: BurstMapPoint? { points.first { $0.kind == .observer } }
     var subpoint: BurstMapPoint? { points.first { $0.kind == .subpoint } }
+    var knownSite: BurstMapPoint? { points.first { $0.kind == .knownSite } }
 
     var circleCenter: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: circleCenterLatitude, longitude: circleCenterLongitude)
@@ -98,6 +100,13 @@ struct BurstMapModel: Equatable {
         }
     }
 
+    /// Adds the launch site the user pointed out.
+    mutating func add(knownSite: GeodeticCoordinate) {
+        points.append(BurstMapPoint(
+            id: "knownSite", kind: .knownSite, latitude: knownSite.latitude, longitude: knownSite.longitude
+        ))
+    }
+
     /// For sessions saved without a radius: what a typical compass error of 6 degrees amounts to.
     private static let fallbackRadiusFraction = 0.25
 
@@ -148,6 +157,10 @@ struct BurstMapContent: MapContent {
         if let subpoint = model.subpoint, !model.isAreaOnly {
             Marker("直下（推定）", systemImage: "sparkles", coordinate: subpoint.coordinate)
                 .tint(Color.orange)
+        }
+        if let site = model.knownSite {
+            Marker("打ち上げ場所", systemImage: "flag.fill", coordinate: site.coordinate)
+                .tint(Color.green)
         }
     }
 }

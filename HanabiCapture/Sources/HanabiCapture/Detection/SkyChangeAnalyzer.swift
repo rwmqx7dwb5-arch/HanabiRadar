@@ -51,6 +51,9 @@ public final class SkyChangeAnalyzer {
         var touchesEdge = false
     }
 
+    /// The grid is this many blocks wide when lights are sorted into groups.
+    private static let blocksAcross = 24
+
     private let config: Config
     private let minRise: Int
     private let minLuminance: Int
@@ -120,10 +123,8 @@ public final class SkyChangeAnalyzer {
         in grid: Grid, before: [UInt8], wasLit: [UInt8], time: CaptureTimestamp
     ) -> FrameLuminanceSample {
         let (width, height) = size
-        var lit = 0, gone = 0, peak = 0, total = 0
-        var sumX = 0.0, sumY = 0.0
-        var touchesEdge = false
-        var columns = width...width, rows = height...height
+        var lit: [Int] = []
+        var gone = 0, peak = 0, total = 0
         for y in 0..<height {
             for x in 0..<width {
                 let cell = y * width + x
@@ -131,32 +132,76 @@ public final class SkyChangeAnalyzer {
                 let rise = now - Int(before[cell])
                 if rise > 0 { total += rise }
                 if rise >= minRise, now >= minLuminance {
-                    lit += 1
+                    lit.append(cell)
                     peak = max(peak, rise)
-                    columns = min(columns.lowerBound, x)...(lit == 1 ? x : max(columns.upperBound, x))
-                    rows = min(rows.lowerBound, y)...y
-                    sumX += Double(x)
-                    sumY += Double(y)
-                    if x == 0 || y == 0 || x == width - 1 || y == height - 1 { touchesEdge = true }
                 }
                 let was = Int(wasLit[cell])
                 if was >= minLuminance, was - Int(grid.spread[cell]) >= minRise { gone += 1 }
             }
         }
         // As much light left as appeared: the phone turned, nothing went off.
-        guard lit > 0, lit >= config.sweepingCells || gone < lit else { return Self.dark(time) }
+        guard !lit.isEmpty, lit.count >= config.sweepingCells || gone < lit.count else { return Self.dark(time) }
+
+        // Where it is, is told by one firework alone: the middle of two is where neither of them is.
+        let main = largestGroup(of: lit)
+        var sumX = 0, sumY = 0
+        var touchesEdge = false
+        var columns = main[0] % width...main[0] % width, rows = main[0] / width...main[0] / width
+        for cell in main {
+            let x = cell % width, y = cell / width
+            columns = min(columns.lowerBound, x)...max(columns.upperBound, x)
+            rows = min(rows.lowerBound, y)...max(rows.upperBound, y)
+            sumX += x
+            sumY += y
+            if x == 0 || y == 0 || x == width - 1 || y == height - 1 { touchesEdge = true }
+        }
         let count = Double(width * height)
         return FrameLuminanceSample(
             time: time,
             meanLuminance: Double(total) / count / 255,
             peakLuminance: Double(peak) / 255,
-            brightArea: Double(lit) / count,
+            brightArea: Double(lit.count) / count,
             brightCentroid: NormalizedPoint(
-                x: (sumX / Double(lit) + 0.5) / Double(width), y: (sumY / Double(lit) + 0.5) / Double(height)
+                x: (Double(sumX) / Double(main.count) + 0.5) / Double(width),
+                y: (Double(sumY) / Double(main.count) + 0.5) / Double(height)
             ),
             atFrameEdge: touchesEdge,
             growingSince: growthStart(columns: columns, rows: rows)
         )
+    }
+
+    /// The cells of the largest firework among `cells`, which must not be empty. Cells belong together
+    /// when no wide dark gap lies between them, so the scattered sparks of one shell stay one group.
+    private func largestGroup(of cells: [Int]) -> [Int] {
+        let (width, height) = size
+        let side = max(1, width / Self.blocksAcross)
+        let columns = (width + side - 1) / side, rows = (height + side - 1) / side
+        func block(_ cell: Int) -> Int { cell / width / side * columns + cell % width / side }
+
+        var weights = [Int](repeating: 0, count: columns * rows)
+        for cell in cells { weights[block(cell)] += 1 }
+        var groups = [Int](repeating: 0, count: weights.count)      // 0: none yet
+        var best = (group: 0, weight: 0), groupCount = 0
+        for start in weights.indices where weights[start] > 0 && groups[start] == 0 {
+            groupCount += 1
+            groups[start] = groupCount
+            var open = [start], weight = 0
+            while let current = open.popLast() {
+                weight += weights[current]
+                let x = current % columns, y = current / columns
+                // One empty block in between is still the same firework.
+                for nearY in max(0, y - 2)...min(rows - 1, y + 2) {
+                    for nearX in max(0, x - 2)...min(columns - 1, x + 2) {
+                        let near = nearY * columns + nearX
+                        guard weights[near] > 0, groups[near] == 0 else { continue }
+                        groups[near] = groupCount
+                        open.append(near)
+                    }
+                }
+            }
+            if weight > best.weight { best = (groupCount, weight) }
+        }
+        return groupCount == 1 ? cells : cells.filter { groups[block($0)] == best.group }
     }
 
     /// A firework that opens on top of its rising tail is hidden by the tolerance for its first
@@ -223,20 +268,20 @@ public final class SkyChangeAnalyzer {
             return nil
         }
         let (width, height) = size
-        var columns = [Int](repeating: 0, count: width)
-        var rows = [Int](repeating: 0, count: height)
-        var lit = 0
-        for y in 0..<height {
-            for x in 0..<width {
-                let cell = y * width + x
-                let now = Int(luma[cell])
-                guard now >= minLuminance, now - Int(current.before[cell]) >= minRise else { continue }
-                lit += 1
-                columns[x] += 1
-                rows[y] += 1
-            }
+        let cells = (0..<(width * height)).filter { cell in
+            let now = Int(luma[cell])
+            return now >= minLuminance && now - Int(current.before[cell]) >= minRise
         }
-        if lit >= config.minBloomCells {
+        if cells.count >= config.minBloomCells {
+            var columns = [Int](repeating: 0, count: width)
+            var rows = [Int](repeating: 0, count: height)
+            // Not the span of two fireworks side by side.
+            let main = largestGroup(of: cells)
+            for cell in main {
+                columns[cell % width] += 1
+                rows[cell / width] += 1
+            }
+            let lit = main.count
             // The narrower way: sparks fall and the rising tail is long, but neither is wide.
             let across = Double(min(Self.extent(columns, total: lit), Self.extent(rows, total: lit)))
             current.width = max(current.width, across / Double(width))

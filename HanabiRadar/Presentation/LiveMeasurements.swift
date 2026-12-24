@@ -19,6 +19,8 @@ struct LiveMeasurements: Equatable {
     var measured: [LiveMeasurement] = []
     /// Onset (capture clock) of the flash whose bang is still on its way, if any.
     var pendingFlashSeconds: Double?
+    /// How long that flash is waited for.
+    var waitSeconds = LiveMeasurements.maxWaitSeconds
 
     /// Live figures assume 20 °C air; the analysis replaces this with the actual conditions.
     static let soundSpeed = SoundSpeedModel().drySpeed(temperatureCelsius: 20)
@@ -41,11 +43,20 @@ struct LiveMeasurements: Equatable {
             )
         }
         // Sound arrives in order, so only flashes after the last matched one can still be waited for.
+        let waitSeconds = patience(delays: kept.map(\.best.deltaT))
         let lastMatched = pairs.last?.best.flash.onsetTime.seconds ?? -Double.infinity
         let pending = flashes.map(\.onsetTime.seconds)
-            .filter { $0 > lastMatched && nowSeconds - $0 <= maxWaitSeconds && !excludedFlashes.contains($0) }
+            .filter { $0 > lastMatched && nowSeconds - $0 <= waitSeconds && !excludedFlashes.contains($0) }
             .min()
-        return LiveMeasurements(measured: measured, pendingFlashSeconds: pending)
+        return LiveMeasurements(measured: measured, pendingFlashSeconds: pending, waitSeconds: waitSeconds)
+    }
+
+    /// Once two bursts have shown how long the sound takes, a bang well overdue was missed, and
+    /// waiting on would hide the next firework. A later bang is still matched if it does come.
+    static func patience(delays: [Double]) -> Double {
+        guard delays.count > 1 else { return maxWaitSeconds }
+        let usual = Statistics.median(delays)
+        return min(max(usual * 1.5, usual + 3), maxWaitSeconds)
     }
 }
 

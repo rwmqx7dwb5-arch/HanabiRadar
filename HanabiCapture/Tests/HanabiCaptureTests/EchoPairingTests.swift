@@ -85,6 +85,26 @@ final class EchoPairingTests: XCTestCase {
         XCTAssertEqual(bursts.map(\.best.deltaT), [4, 4])
     }
 
+    func testALaterLouderBangDoesNotTakeOverTheFirstFlash() {
+        let first = transient(4, energy: 0.5, confidence: 0.5), second = transient(14, energy: 0.9, confidence: 0.95)
+        let two = EventPairingEngine().pair(flashes: [flash(0), flash(10)], audio: [first, second])
+        XCTAssertEqual(two.map(\.best.deltaT), [4, 4], "each flash keeps its own bang")
+        let waiting = EventPairingEngine().pair(flashes: [flash(0), flash(10), flash(20)], audio: [first, second])
+        XCTAssertEqual(waiting.map(\.best.deltaT), [4, 4], "a third flash still waiting changes nothing")
+        let alone = EventPairingEngine().pair(flashes: [flash(0)], audio: [first, second])
+        XCTAssertEqual(alone.map(\.best.deltaT), [4], "nor does a loud noise long after")
+        XCTAssertEqual(alone[0].best.pairingConfidence, 0.45, accuracy: 1e-9, "the delay only orders, it doesn't doubt")
+    }
+
+    func testAFarShowIsStillPairedWhenFlashesOverlap() {
+        // 12 s away, a firework every 5 s: two more go off before the first is heard.
+        let flashTimes = (0..<6).map { Double($0) * 5 }
+        let bursts = EventPairingEngine().pair(
+            flashes: flashTimes.map { flash($0) }, audio: flashTimes.map { transient($0 + 12, energy: 0.8) }
+        )
+        XCTAssertEqual(bursts.map(\.best.deltaT), Array(repeating: 12, count: 6))
+    }
+
     /// Rapid fireworks: when a flash is followed by the previous firework's bang, the delay the
     /// session agrees on must win over the nearest or loudest sound.
     func testSharedDelayResolvesARapidSeries() {

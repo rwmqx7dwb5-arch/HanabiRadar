@@ -14,8 +14,10 @@ struct ResultView: View {
     var metric = true
     /// When present, offers exporting this session as a replayable recording (§23).
     var recording: RecordingFile?
-    /// Says that this is not a real measurement, when it isn't.
+    /// Says that this is not a real measurement, when it isn't. The title says so, too: it stays in
+    /// view when the notice has scrolled away.
     var sampleNotice: LocalizedStringKey?
+    var title: LocalizedStringKey = "結果"
     /// When present, a burst that was detected by mistake can be taken out.
     var onExclude: ((_ burstID: Int) -> Void)?
     /// Off while a measurement is still listening behind this screen.
@@ -52,27 +54,14 @@ struct ResultView: View {
             }
         }
         .background(NightBackground())
-        .safeAreaInset(edge: .top) {
-            if let sampleNotice {
-                Text(sampleNotice)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(Theme.ember, in: RoundedRectangle(cornerRadius: 16))
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
-            }
-        }
         .focusedScreen()
-        .navigationTitle("結果")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Sharing made-up figures as a measurement would mislead whoever receives them.
             if sampleNotice == nil {
                 ToolbarItem(placement: .topBarTrailing) {
-                    ShareResultButton(summary: selected.summary, metric: metric)
+                    ShareResultButton(summary: selected.summary, show: result.bursts.map(\.summary), metric: metric)
                 }
             }
         }
@@ -87,6 +76,15 @@ struct ResultView: View {
         let launchSites = result.launchSites
         return ScrollView {
             VStack(spacing: 16) {
+                if let sampleNotice {
+                    Text(sampleNotice)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(Theme.ember, in: RoundedRectangle(cornerRadius: 16))
+                }
                 BurstStory(
                     bursts: result.bursts.map(\.summary), selected: selected.summary, metric: metric,
                     allowsHaptics: allowsHaptics,
@@ -270,7 +268,7 @@ struct DemoResultScreen: View {
     var body: some View {
         ResultView(
             result: DemoEstimate.session, metric: metric,
-            sampleNotice: "これはサンプルです。実際の測定結果ではありません。", allowsHaptics: true
+            sampleNotice: "これはサンプルです。実際の測定結果ではありません。", title: "サンプル結果", allowsHaptics: true
         )
     }
 }

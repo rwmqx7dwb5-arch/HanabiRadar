@@ -1,6 +1,106 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "地図で答え合わせ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Check against the map" } }
+      }
+    },
+    "方位は、選んだ場所に合わせて直してあります。距離は音から測ったままです。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Directions are corrected to match the place you chose. Distances are still those measured from the sound." } }
+      }
+    },
+    "元に戻す" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Undo" } }
+      }
+    },
+    "選び直す" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose again" } }
+      }
+    },
+    "打ち上げ場所を知っていれば、測った距離がどれだけ合っていたかを確かめ、コンパスのずれを直せます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "If you know the launch site, you can see how close the measured distance came and correct the compass." } }
+      }
+    },
+    "打ち上げ場所を選ぶ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose the launch site" } }
+      }
+    },
+    "地図での距離" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Distance on the map" } }
+      }
+    },
+    "測った距離（真下まで）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured (along the ground)" } }
+      }
+    },
+    "距離の差" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Difference" } }
+      }
+    },
+    "方位の補正" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Direction correction" } }
+      }
+    },
+    "地図を動かして、花火が打ち上げられた場所に十字を合わせてください。オレンジの破線は、測った方向です。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Move the map until the cross is on the place the fireworks went up from. The dashed orange line is the measured direction." } }
+      }
+    },
+    "測定と大きく違います。場所が合っているか確かめてください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This is far from the measurement. Check that it is the right place." } }
+      }
+    },
+    "観測地点に近すぎるため、比べられません。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Too close to where you stood to compare." } }
+      }
+    },
+    "この場所に合わせる" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Use this place" } }
+      }
+    },
+    "打ち上げ場所" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Launch site" } }
+      }
+    },
+    "この花火を共有" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Share this burst" } }
+      }
+    },
+    "測定全体を共有" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Share the whole show" } }
+      }
+    },
+    "測った花火" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Fireworks measured" } }
+      }
+    },
+    "光と音から推定" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimated from light and sound" } }
+      }
+    },
+    "練習の結果" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Practice result" } }
+      }
+    },
     "打ち上げ場所（推定）" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Launch site (estimate)" } }

@@ -189,6 +189,23 @@ extension View {
         toolbar(.hidden, for: .tabBar)
     }
 
+    /// Actions that stay at the bottom while the screen scrolls away beneath them.
+    func nightBar() -> some View {
+        padding(.horizontal, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity)
+            .background {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [Theme.horizon.opacity(0), Theme.horizon], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 20)
+                    Theme.horizon
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            }
+    }
+
     /// Puts a `List` on the night backdrop instead of the system grouped background.
     func nightList() -> some View {
         scrollContentBackground(.hidden)

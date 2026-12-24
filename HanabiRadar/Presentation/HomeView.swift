@@ -77,14 +77,7 @@ struct HomeView: View {
         }
         .buttonStyle(PrimaryButtonStyle())
         .accessibilityIdentifier("go-measurement")
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
-        .padding(.bottom, 12)
-        .background {
-            LinearGradient(colors: [Theme.horizon.opacity(0), Theme.horizon], startPoint: .top, endPoint: .center)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-        }
+        .nightBar()
     }
 
     private var welcome: some View {
