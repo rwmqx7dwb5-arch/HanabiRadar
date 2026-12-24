@@ -373,6 +373,38 @@ struct SkyScene: View, Animatable {
     }
 }
 
+/// A drag that only begins sideways. An up or down drag is left to the page, which a SwiftUI
+/// `DragGesture` would keep from scrolling.
+private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    let onBegan: () -> Void
+    let onMoved: (CGFloat) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y)
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began: onBegan()
+        case .changed: onMoved(recognizer.translation(in: recognizer.view).x)
+        default: break
+        }
+    }
+}
+
 /// The scene to look around in: drag to turn it, tap a burst to choose it, or jump to a set
 /// viewpoint. The chosen burst can go off again with its sound arriving as late as it really did.
 struct SkySceneExplorer: View {
@@ -388,8 +420,8 @@ struct SkySceneExplorer: View {
     @State private var viewpoint: SceneViewpoint? = .overview
     @State private var hasEntered = false
     @State private var replayStart: Date?
-    /// The heading when the current drag began; resets by itself when scrolling takes over.
-    @GestureState private var dragStart: Double?
+    /// The heading when the current drag began.
+    @State private var dragStart = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -412,7 +444,7 @@ struct SkySceneExplorer: View {
                 scene
                     .contentShape(Rectangle())
                     .onTapGesture { location in select(near: location, in: geometry.size) }
-                    .simultaneousGesture(turning)
+                    .gesture(turning)
             }
             .frame(height: 264)
             HStack(spacing: 10) {
@@ -447,19 +479,14 @@ struct SkySceneExplorer: View {
         }
     }
 
-    private var turning: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .updating($dragStart) { value, start, _ in
-                // Mostly sideways; an up or down drag scrolls the page.
-                if start == nil, abs(value.translation.width) > abs(value.translation.height) {
-                    start = camera.headingDegrees
-                }
-            }
-            .onChanged { value in
-                guard let dragStart else { return }
+    private var turning: SidewaysPan {
+        SidewaysPan(
+            onBegan: { dragStart = camera.headingDegrees },
+            onMoved: { distance in
                 viewpoint = nil
-                camera.headingDegrees = dragStart + Double(value.translation.width) * 0.4
+                camera.headingDegrees = dragStart + Double(distance) * 0.4
             }
+        )
     }
 
     private var replayButton: some View {

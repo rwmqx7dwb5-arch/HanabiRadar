@@ -226,6 +226,7 @@ final class SessionExtrasTests: XCTestCase {
         )
         record.rename(to: "Sumida, 2026")
         XCTAssertEqual(record.launchSites, [site])
+        XCTAssertEqual(record.largestClusterRadiusMeters, 150, "the same error wherever it is shown")
         let json = try SessionExporter.geoJSON([record])
         let features = try JSONDecoder().decode(Collection.self, from: Data(json.utf8)).features
         XCTAssertEqual(features.map(\.properties.kind), ["session", "burst", "burst", "burst", "burst", "launchSite"])

@@ -90,7 +90,11 @@ final class MeasurementFlowUITests: XCTestCase {
         XCTAssertTrue(app.byID("session-detail").waitForExistence(timeout: 10))
         XCTAssertTrue(app.navigationBars["Sumida River"].exists, "the session carries its name")
         snapshot("16-session-detail")
+        // The swipe starts on the scene, which turns sideways but must not hold the page.
+        let headline = app.byID("result-view")
+        let before = headline.frame.minY
         app.swipeUp()
+        XCTAssertLessThan(headline.frame.minY, before - 100, "the page scrolls")
         snapshot("16-session-detail-summary")
         app.swipeUp()
         snapshot("16-session-detail-map")
@@ -228,11 +232,19 @@ final class MeasurementFlowUITests: XCTestCase {
         snapshot("02-sample-summary")
         _ = app.scrollTo("result-map-link")
         snapshot("02-sample-facts")
+        XCTAssertTrue(app.byID("show-summary").exists)
+        XCTAssertTrue(app.byID("launch-site").exists)
         app.scrollTo("result-numbers").tap()
         app.swipeUp()
         snapshot("03-sample-middle")
         app.swipeUp()
         snapshot("04-sample-bottom")
+        // A record further down leads back to its burst.
+        let record = app.byID("show-summary").buttons.firstMatch
+        record.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.byID("result-view").isHittable, "its figures come into view")
+        snapshot("04-sample-record")
         app.goBack()
         app.openTab(.history)
         XCTAssertTrue(app.byID("history-measure").waitForExistence(timeout: 10), "an empty history leads on")

@@ -225,7 +225,7 @@ struct ResultView: View {
             CardTitle("推定打ち上げ区域")
             if let area = session.clusters.first {
                 ValueRow("区域の数", String(localized: "\(session.clusters.count) か所"))
-                ValueRow("最大の区域の半径（95%）", distance(area.confidenceRadiusMeters))
+                ValueRow("最大の区域の半径（95%）", distance(result.launchSites.first?.radiusMeters ?? area.confidenceRadiusMeters))
             } else {
                 footnote(Text("打ち上げ区域の推定には、同じ場所から上がる花火を何発か続けて測る必要があります。"))
             }

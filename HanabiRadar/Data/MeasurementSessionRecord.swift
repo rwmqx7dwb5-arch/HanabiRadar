@@ -119,7 +119,7 @@ extension MeasurementSessionRecord {
             representativeDistanceMeters: summary.representativeDistance,
             representativeAltitudeMeters: hasAltitude ? summary.representativeAltitude : nil,
             launchClusterCount: summary.clusters.count,
-            largestClusterRadiusMeters: summary.clusters.first?.confidenceRadiusMeters,
+            largestClusterRadiusMeters: launchSites.first?.radiusMeters ?? summary.clusters.first?.confidenceRadiusMeters,
             burstsData: bursts.isEmpty ? nil : try? JSONEncoder().encode(bursts),
             launchSitesData: launchSites.isEmpty ? nil : try? JSONEncoder().encode(launchSites)
         )
