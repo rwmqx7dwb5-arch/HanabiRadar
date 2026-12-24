@@ -56,7 +56,7 @@ public final class FlashDetector {
     private var lastOnset: Double?
 
     /// Onset of the flash in progress, if any.
-    public var risingSince: CaptureTimestamp? { rise.first?.time }
+    public var risingSince: CaptureTimestamp? { rise.first.map { $0.growingSince ?? $0.time } }
 
     public init(config: FlashDetectorConfig = FlashDetectorConfig()) {
         self.config = config
@@ -121,7 +121,7 @@ public final class FlashDetector {
         let confidence = clamp01(0.5 * sharpness + 0.4 * localization + 0.1 - 0.3 * globalPenalty - edgePenalty)
 
         return FlashCandidate(
-            onsetTime: onset.time,
+            onsetTime: onset.growingSince ?? onset.time,
             peakTime: peak.time,
             centroid: widest.brightCentroid,
             peakLuminance: peak.peakLuminance,

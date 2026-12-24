@@ -103,6 +103,8 @@ final class SkyChangeAnalyzerTests: XCTestCase {
     func testTheRisingTailIsNotTheBurst() {
         let sky = Sky(bursts: [Burst(time: 2)], hasTail: true)
         assertOneFlash(watch(sky, seconds: 3.5).flashes, at: 2, "only the burst counts")
+        let shaken = Sky(bursts: [Burst(time: 2)], lamps: Self.lamps, shake: 1, hasTail: true)
+        assertOneFlash(watch(shaken, seconds: 3.5).flashes, at: 2, "nor when held by hand among lamps")
     }
 
     func testARapidSeriesIsCountedOneByOne() {

@@ -25,6 +25,8 @@ public struct FrameLuminanceSample: Sendable, Equatable {
     public var brightCentroid: NormalizedPoint
     /// The bright region touches the frame border (possible clipped firework).
     public var atFrameEdge: Bool
+    /// When this light began to grow, if it was hidden at first; nil when it began with this frame.
+    public var growingSince: CaptureTimestamp?
     /// How wide the latest firework has opened, while it is being watched.
     public var bloom: Bloom?
 
@@ -35,6 +37,7 @@ public struct FrameLuminanceSample: Sendable, Equatable {
         brightArea: Double,
         brightCentroid: NormalizedPoint,
         atFrameEdge: Bool = false,
+        growingSince: CaptureTimestamp? = nil,
         bloom: Bloom? = nil
     ) {
         self.time = time
@@ -43,6 +46,7 @@ public struct FrameLuminanceSample: Sendable, Equatable {
         self.brightArea = brightArea
         self.brightCentroid = brightCentroid
         self.atFrameEdge = atFrameEdge
+        self.growingSince = growingSince
         self.bloom = bloom
     }
 }

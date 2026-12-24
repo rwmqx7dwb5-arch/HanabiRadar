@@ -22,6 +22,10 @@ public final class SkyChangeAnalyzer {
         public var memoryFrames = 8
         /// Fewer new cells than this can also come from lights sweeping by as the phone turns.
         public var sweepingCells = 12
+        /// How many frames a firework may stay hidden behind light that was already there.
+        public var maxHiddenFrames = 6
+        /// Lights shifting a little may change the number of lit cells by less than this.
+        public var minGrowth = 4
         /// How long (s) a firework is watched while it opens.
         public var bloomSeconds = 1.5
         /// Fewer lit cells than this are no basis for a size.
@@ -31,6 +35,7 @@ public final class SkyChangeAnalyzer {
     }
 
     private struct Grid {
+        var time: CaptureTimestamp
         var luma: [UInt8]
         /// Every cell raised to its brightest neighbor within the tolerance.
         var spread: [UInt8]
@@ -69,7 +74,10 @@ public final class SkyChangeAnalyzer {
             opening = nil
             size = (width, height)
         }
-        let grid = Grid(luma: luma, spread: Self.spread(luma, width: width, height: height, by: config.tolerance))
+        let grid = Grid(
+            time: time, luma: luma,
+            spread: Self.spread(luma, width: width, height: height, by: config.tolerance)
+        )
         history.append(grid)
         let compared = history.dropLast(config.lagFrames).suffix(config.memoryFrames)
         defer {
@@ -89,9 +97,10 @@ public final class SkyChangeAnalyzer {
         }
         var sample = newLight(in: grid, before: before, wasLit: wasLit, time: time)
 
+        let wasRising = detector.risingSince != nil
         let flash = detector.process(sample)
-        if detector.risingSince == time {
-            opening = Opening(onset: time, before: before)
+        if !wasRising, let onset = detector.risingSince {
+            opening = Opening(onset: onset, before: before)
             isConfirmed = false
         } else if flash != nil {
             isConfirmed = true
@@ -111,6 +120,7 @@ public final class SkyChangeAnalyzer {
         var lit = 0, gone = 0, peak = 0, total = 0
         var sumX = 0.0, sumY = 0.0
         var touchesEdge = false
+        var columns = width...width, rows = height...height
         for y in 0..<height {
             for x in 0..<width {
                 let cell = y * width + x
@@ -120,6 +130,8 @@ public final class SkyChangeAnalyzer {
                 if rise >= minRise, now >= minLuminance {
                     lit += 1
                     peak = max(peak, rise)
+                    columns = min(columns.lowerBound, x)...(lit == 1 ? x : max(columns.upperBound, x))
+                    rows = min(rows.lowerBound, y)...y
                     sumX += Double(x)
                     sumY += Double(y)
                     if x == 0 || y == 0 || x == width - 1 || y == height - 1 { touchesEdge = true }
@@ -139,8 +151,30 @@ public final class SkyChangeAnalyzer {
             brightCentroid: NormalizedPoint(
                 x: (sumX / Double(lit) + 0.5) / Double(width), y: (sumY / Double(lit) + 0.5) / Double(height)
             ),
-            atFrameEdge: touchesEdge
+            atFrameEdge: touchesEdge,
+            growingSince: growthStart(columns: columns, rows: rows)
         )
+    }
+
+    /// A firework that opens on top of its rising tail is hidden by the tolerance for its first
+    /// frames. Goes back through the frames for as long as more was lit there than just before.
+    private func growthStart(columns: ClosedRange<Int>, rows: ClosedRange<Int>) -> CaptureTimestamp? {
+        let (width, height) = size
+        let margin = config.tolerance
+        let near = max(0, columns.lowerBound - margin)...min(width - 1, columns.upperBound + margin)
+        func litCells(_ grid: Grid) -> Int {
+            var lit = 0
+            for y in max(0, rows.lowerBound - margin)...min(height - 1, rows.upperBound + margin) {
+                for x in near where Int(grid.luma[y * width + x]) >= minLuminance { lit += 1 }
+            }
+            return lit
+        }
+        let recent = Array(history.suffix(config.maxHiddenFrames + 1))
+        let lit = recent.map(litCells)
+        let threshold = (lit.min() ?? 0) + config.minGrowth
+        var start = recent.count - 1
+        while start > 0, lit[start - 1] >= threshold { start -= 1 }
+        return start < recent.count - 1 ? recent[start].time : nil
     }
 
     private static func dark(_ time: CaptureTimestamp) -> FrameLuminanceSample {
