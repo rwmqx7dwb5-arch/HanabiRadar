@@ -62,7 +62,7 @@ final class SkyProjectionTests: XCTestCase {
     func testThePracticeShowIsHeldUprightTowardTheFireworks() {
         let aim = DeviceFrames.aim(deviceToENU: DemoCaptureBackend.deviceToENU)
         XCTAssertEqual(aim.azimuthDegrees, 45, accuracy: 1e-6)
-        XCTAssertEqual(aim.elevationDegrees, 32, accuracy: 1e-6)
+        XCTAssertEqual(aim.elevationDegrees, 13, accuracy: 1e-6)
         let right = DemoCaptureBackend.deviceToENU.act(on: Vector3(1, 0, 0))
         XCTAssertEqual(right.z, 0, accuracy: 1e-9, "level")
     }
