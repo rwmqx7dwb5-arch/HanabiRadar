@@ -217,6 +217,23 @@ enum Formatting {
         return ja ? "\(tower.name)の約 \(times) 倍の高さ" : "About \(times)× the height of \(tower.name)"
     }
 
+    /// The shell that usually opens about this wide. Neighboring sizes differ less than the
+    /// measurement can tell apart, so some share a name; nil when no firework is that wide.
+    static func shellName(bloomMeters: Double, language: Language = .current) -> String? {
+        let ja = language == .ja
+        switch bloomMeters {
+        case ..<20: return nil
+        case ..<95: return ja ? "3号玉以下" : "a 3-inch shell or smaller"
+        case ..<150: return ja ? "4号玉くらい" : "about a 5-inch shell"
+        case ..<195: return ja ? "5号玉くらい" : "about a 6-inch shell"
+        case ..<260: return ja ? "6〜7号玉くらい" : "about a 7–8-inch shell"
+        case ..<400: return ja ? "8〜10号玉（尺玉）くらい" : "about a 10–12-inch shell"
+        case ..<530: return ja ? "20号玉くらい" : "about a 24-inch shell"
+        case ..<900: return ja ? "30号玉以上" : "a 36-inch shell or larger"
+        default: return nil
+        }
+    }
+
     /// Plain text for the share sheet. Leaves out coordinates on purpose, so sharing a result
     /// never gives away where the user was standing.
     static func shareText(

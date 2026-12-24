@@ -23,6 +23,8 @@ struct BurstSummary: Codable, Equatable, Identifiable {
     var delaySeconds: Double?
     /// Radius around the point below the burst that holds it with 95% probability.
     var radius95Meters: Double?
+    /// How wide the firework opened. A rough figure; nil when it couldn't be measured.
+    var bloomMeters: Double?
 
     /// The delay, or what it must have been for this distance.
     var soundDelay: Double { delaySeconds ?? distanceMeters / LiveMeasurements.soundSpeed }
@@ -31,7 +33,7 @@ struct BurstSummary: Codable, Equatable, Identifiable {
 }
 
 extension BurstSummary {
-    init(id: Int, estimate: BurstEstimate, uncertainty: UncertaintyResult) {
+    init(id: Int, estimate: BurstEstimate, uncertainty: UncertaintyResult, bloomAngle: Double? = nil) {
         self.init(
             id: id,
             distanceMeters: uncertainty.distanceMedian,
@@ -46,7 +48,8 @@ extension BurstSummary {
             confidenceLevel: uncertainty.confidenceCategory.rawValue,
             delaySeconds: estimate.effectiveSoundSpeed > 0
                 ? estimate.lineOfSightDistance / estimate.effectiveSoundSpeed : nil,
-            radius95Meters: uncertainty.horizontalEllipse.semiMajorMeters
+            radius95Meters: uncertainty.horizontalEllipse.semiMajorMeters,
+            bloomMeters: bloomAngle.map { $0 * uncertainty.distanceMedian }
         )
     }
 }

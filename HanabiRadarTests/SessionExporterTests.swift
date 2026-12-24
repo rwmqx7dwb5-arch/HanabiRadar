@@ -54,6 +54,16 @@ final class SessionExporterTests: XCTestCase {
         XCTAssertNil(decoded[1].representativeDistanceMeters)   // nil distance omitted/null
     }
 
+    func testJSONListsTheSingleBursts() throws {
+        struct Session: Decodable { let bursts: [BurstSummary] }
+        let saved = record()
+        let bursts = DemoEstimate.session.bursts.map(\.summary)
+        saved.burstsData = try JSONEncoder().encode(bursts)
+        let decoded = try JSONDecoder().decode([Session].self, from: Data(try SessionExporter.json([saved]).utf8))
+        XCTAssertEqual(decoded.first?.bursts.map(\.id), bursts.map(\.id))
+        XCTAssertNotNil(decoded.first?.bursts.first?.bloomMeters)
+    }
+
     func testJSONEmptyIsEmptyArray() throws {
         let json = try SessionExporter.json([])
         XCTAssertEqual(try JSONDecoder().decode([TestSession].self, from: Data(json.utf8)).count, 0)

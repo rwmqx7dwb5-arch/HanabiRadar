@@ -100,6 +100,13 @@ private struct BurstFacts: View {
                     note: Text("直線で \(length(summary.horizontalMeters))")
                 )
             }
+            if let bloom = summary.bloomMeters, let shell = Formatting.shellName(bloomMeters: bloom) {
+                FactTile(
+                    label: "開いた大きさ（目安）", symbol: "circle.dashed",
+                    value: String(localized: "約 \(Formatting.roughDistance(meters: bloom, metric: metric))"),
+                    note: Text(verbatim: shell)
+                )
+            }
         }
     }
 

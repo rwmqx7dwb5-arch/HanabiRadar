@@ -294,8 +294,11 @@ struct SkyScene: View, Animatable {
             line([user, point], Theme.ember, width: 2.5, in: context)
         }
         // Opens at once and hangs there while its sound is on the way; the still picture is the open burst.
+        // Its real size where that is known, like everything else here.
+        let reach = min(max((burst.bloomMeters ?? 0) / 2 * projection.scale, 14), 56)
+        let shellReach = burst.bloomMeters == nil ? 34 : reach
         let opened = replay.map { min(0.05 + $0.elapsed * 0.6, 0.5) } ?? 0.5
-        FireworkShell(center: point, reach: 34, rays: 44, color: Theme.ember).draw(progress: opened, in: context)
+        FireworkShell(center: point, reach: shellReach, rays: 44, color: Theme.ember).draw(progress: opened, in: context)
 
         // From the side the ground line is a scale.
         if camera.pitchDegrees < 10 {
@@ -307,12 +310,12 @@ struct SkyScene: View, Animatable {
         }
 
         // The height next to its line, once the line is long enough to carry it.
-        guard Double(below.y - point.y) > 64 else { return }
+        guard Double(below.y - point.y) > shellReach + 30 else { return }
         let isRight = Double(point.x) > Double(size.width) / 2
         context.draw(
             Text(verbatim: Formatting.distance(meters: burst.heightMeters, metric: metric))
                 .font(.caption.weight(.semibold)).foregroundStyle(.white),
-            at: CGPoint(x: Double(point.x) + (isRight ? -8 : 8), y: (Double(point.y) + 34 + Double(below.y)) / 2),
+            at: CGPoint(x: Double(point.x) + (isRight ? -8 : 8), y: (Double(point.y) + shellReach + Double(below.y)) / 2),
             anchor: isRight ? .trailing : .leading
         )
     }

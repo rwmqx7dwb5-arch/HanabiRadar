@@ -135,6 +135,32 @@ final class SessionAnalyzerTests: XCTestCase {
         XCTAssertNil(result)
     }
 
+    func testTheOpenedSizeFollowsFromAngleAndDistance() async throws {
+        let scene = makeScenario()
+        var flash = scene.flashes[0]
+        flash.bloomAngle = 0.1
+        let result = await SessionAnalyzer().analyze(
+            flashes: [flash], transients: scene.transients, timeline: scene.timeline,
+            intrinsics: scene.intrinsics, conditions: conditions
+        )
+        let bloom = try XCTUnwrap(result?.best.summary.bloomMeters)
+        XCTAssertEqual(bloom, 180, accuracy: 3)
+    }
+
+    /// A single, fairly clear burst used to be left out of the saved session altogether.
+    func testAnOrdinaryBurstCountsInTheSummary() async {
+        let scene = makeScenario()
+        var flash = scene.flashes[0], bang = scene.transients[0]
+        flash.visualConfidence = 0.6
+        bang.transientConfidence = 0.5
+        let result = await SessionAnalyzer().analyze(
+            flashes: [flash], transients: [bang], timeline: scene.timeline,
+            intrinsics: scene.intrinsics, conditions: conditions
+        )
+        XCTAssertEqual(result?.summary.usedBurstCount, 1)
+        XCTAssertNotNil(result?.summary.representativeDistance)
+    }
+
     func testAnalyzeReturnsNilWithoutPairableCandidates() async {
         let scene = makeScenario()
         // Flash only, no audio transient → nothing to pair.

@@ -310,7 +310,7 @@ struct MeasurementView: View {
             } else if model.phase == .ready, let latest = model.live.measured.last {
                 bigNumber(Text("約 \(Formatting.roughDistance(meters: latest.distanceMeters, metric: metric))"))
                     .accessibilityIdentifier("live-distance")
-                caption(Text("光ってから \(Formatting.seconds(latest.delaySeconds))で音が届きました。続けて測ると、より確かになります。"))
+                caption(liveDetail(latest))
             } else {
                 caption(Text(phaseMessage))
             }
@@ -318,6 +318,16 @@ struct MeasurementView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
+    }
+
+    /// The size once it is known, else encouragement; never both, as the panel is small.
+    private func liveDetail(_ burst: LiveMeasurement) -> Text {
+        let delay = Formatting.seconds(burst.delaySeconds)
+        guard let bloom = burst.bloomMeters, let shell = Formatting.shellName(bloomMeters: bloom) else {
+            return Text("光ってから \(delay)で音が届きました。続けて測ると、より確かになります。")
+        }
+        let size = Formatting.roughDistance(meters: bloom, metric: metric)
+        return Text("光ってから \(delay)で音が届きました。開いた大きさは約 \(size)（\(shell)）です。")
     }
 
     /// Undoes a wrong detection on the spot, before it spoils the measurements after it.

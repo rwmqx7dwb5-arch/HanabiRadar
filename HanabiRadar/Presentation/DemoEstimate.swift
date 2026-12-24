@@ -16,10 +16,10 @@ enum DemoEstimate {
     /// Carlo runs happen once.
     static let session: SessionAnalyzer.Result = {
         let bursts = [
-            burst(id: 1, azimuth: 43, elevation: 21, delay: 4.12, pairing: 0.80),
-            burst(id: 2, azimuth: 45, elevation: 25, delay: 4.21, pairing: 0.90),
-            burst(id: 3, azimuth: 47, elevation: 18, delay: 4.05, pairing: 0.72),
-            burst(id: 4, azimuth: 44, elevation: 27, delay: 4.30, pairing: 0.55),
+            burst(id: 1, azimuth: 43, elevation: 10, delay: 4.12, pairing: 0.80, bloom: 0.115),
+            burst(id: 2, azimuth: 45, elevation: 13, delay: 4.21, pairing: 0.90, bloom: 0.21),
+            burst(id: 3, azimuth: 47, elevation: 9, delay: 4.05, pairing: 0.72, bloom: 0.09),
+            burst(id: 4, azimuth: 44, elevation: 14, delay: 4.30, pairing: 0.55, bloom: 0.20),
         ]
         return SessionAnalyzer.Result(
             bursts: bursts, bestBurstID: 2, observer: observer,
@@ -28,7 +28,7 @@ enum DemoEstimate {
     }()
 
     private static func burst(
-        id: Int, azimuth: Double, elevation: Double, delay: Double, pairing: Double
+        id: Int, azimuth: Double, elevation: Double, delay: Double, pairing: Double, bloom: Double? = nil
     ) -> SessionAnalyzer.Burst {
         let azimuthRadians = azimuth * .pi / 180
         let elevationRadians = elevation * .pi / 180
@@ -50,7 +50,7 @@ enum DemoEstimate {
         )
         return SessionAnalyzer.Burst(
             id: id, estimate: estimate, uncertainty: uncertainty,
-            clusterWeight: uncertainty.confidence, flashSeconds: Double(id)
+            clusterWeight: uncertainty.confidence, flashSeconds: Double(id), bloomAngle: bloom
         )
     }
 }

@@ -6,17 +6,18 @@ import HanabiCapture
 /// flow (live distance, analysis, saving) works without a camera or fireworks. Used by the
 /// practice mode and by UI tests (`-uitest -demo-capture`).
 final class DemoCaptureBackend: UnifiedCaptureBackend, @unchecked Sendable {
-    /// Flash time, delay until its bang (both in seconds), and where in the picture it opens.
-    static let show: [(flash: Double, delay: Double, at: NormalizedPoint)] = [
-        (3, 3.2, NormalizedPoint(x: 0.5, y: 0.5)),
-        (8, 3.35, NormalizedPoint(x: 0.44, y: 0.36)),
-        (13, 3.1, NormalizedPoint(x: 0.47, y: 0.62)),
+    /// Flash time, delay until its bang (both in seconds), where in the picture it opens, and how
+    /// wide (as a fraction of the picture's width).
+    static let show: [(flash: Double, delay: Double, at: NormalizedPoint, width: Double)] = [
+        (3, 3.2, NormalizedPoint(x: 0.5, y: 0.5), 0.21),
+        (8, 3.35, NormalizedPoint(x: 0.44, y: 0.36), 0.24),
+        (13, 3.1, NormalizedPoint(x: 0.47, y: 0.62), 0.13),
     ]
 
     /// The phone held upright, looking northeast and up at the show.
     static let deviceToENU: Quaternion = {
         let azimuth = 45.0 * Double.pi / 180
-        let elevation = 32.0 * Double.pi / 180
+        let elevation = 13.0 * Double.pi / 180
         let ray = Vector3(cos(elevation) * sin(azimuth), cos(elevation) * cos(azimuth), sin(elevation))
         let right = Vector3(cos(azimuth), -sin(azimuth), 0)
         let towardUser = ray * -1          // the back camera looks along the device's -z axis
@@ -56,10 +57,13 @@ final class DemoCaptureBackend: UnifiedCaptureBackend, @unchecked Sendable {
         let lit = show.first { seconds >= $0.flash && seconds < $0.flash + 0.2 }
         let isLit = lit != nil
         let time = CaptureTimestamp(seconds: seconds)
+        let bloom = show.first { seconds >= $0.flash && seconds < $0.flash + 1.5 }.map {
+            Bloom(onset: CaptureTimestamp(seconds: $0.flash), width: $0.width)
+        }
         onEvent(.sample(UnifiedSample(time: time, payload: .video(
             FrameLuminanceSample(
                 time: time, meanLuminance: isLit ? 0.08 : 0.05, peakLuminance: isLit ? 0.95 : 0.2,
-                brightArea: isLit ? 0.05 : 0, brightCentroid: lit?.at ?? NormalizedPoint(x: 0.5, y: 0.5)
+                brightArea: isLit ? 0.05 : 0, brightCentroid: lit?.at ?? NormalizedPoint(x: 0.5, y: 0.5), bloom: bloom
             ),
             metadata: FrameMetadata(
                 intrinsics: CameraIntrinsics(fx: 1600, fy: 1600, cx: 960, cy: 540, width: 1920, height: 1080),

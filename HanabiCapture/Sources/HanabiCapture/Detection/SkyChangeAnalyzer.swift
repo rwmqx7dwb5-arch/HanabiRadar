@@ -1,0 +1,231 @@
+import Foundation
+
+/// Finds NEW light in a stream of downsampled luma grids, so a firework is seen even with street
+/// lamps, the moon or earlier fireworks in the picture.
+///
+/// Each cell is compared with the brightest it, or a close neighbor, was a moment ago. Steady
+/// lights cancel out, and so do lights that shift a little because the phone is held by hand.
+/// What remains goes into a `FrameLuminanceSample`, whose figures then describe the new light
+/// only. The analyzer also follows how wide the light spreads after each flash.
+public final class SkyChangeAnalyzer {
+
+    public struct Config: Sendable {
+        /// How much brighter (0...1) than a moment ago a cell must be to count as new light.
+        public var minRise = 0.2
+        /// How bright (0...1) a lit cell must be at least.
+        public var minLuminance = 0.35
+        /// How far (in cells) a steady light may move between the compared frames.
+        public var tolerance = 2
+        /// The newest frames are left out of the comparison, so a flash has time to open.
+        public var lagFrames = 3
+        /// How many frames before those are compared with.
+        public var memoryFrames = 8
+        /// Fewer new cells than this can also come from lights sweeping by as the phone turns.
+        public var sweepingCells = 12
+        /// How long (s) a firework is watched while it opens.
+        public var bloomSeconds = 1.5
+        /// Fewer lit cells than this are no basis for a size.
+        public var minBloomCells = 5
+
+        public init() {}
+    }
+
+    private struct Grid {
+        var luma: [UInt8]
+        /// Every cell raised to its brightest neighbor within the tolerance.
+        var spread: [UInt8]
+    }
+
+    private struct Opening {
+        var onset: CaptureTimestamp
+        /// What was lit before the flash.
+        var before: [UInt8]
+        var width = 0.0
+        var touchesEdge = false
+    }
+
+    private let config: Config
+    private let minRise: Int
+    private let minLuminance: Int
+    private var history: [Grid] = []
+    private var size = (width: 0, height: 0)
+    /// The same detector the app runs on the samples, so both agree on when a flash began.
+    private let detector: FlashDetector
+    private var opening: Opening?
+    private var isConfirmed = false
+
+    public init(config: Config = Config(), flashConfig: FlashDetectorConfig = FlashDetectorConfig()) {
+        self.config = config
+        minRise = Int((config.minRise * 255).rounded())
+        minLuminance = Int((config.minLuminance * 255).rounded())
+        detector = FlashDetector(config: flashConfig)
+    }
+
+    /// Feeds one frame: row-major 8-bit luma, at least `width * height` elements.
+    public func process(luma: [UInt8], width: Int, height: Int, time: CaptureTimestamp) -> FrameLuminanceSample {
+        guard width > 0, height > 0, luma.count >= width * height else { return Self.dark(time) }
+        if size.width != width || size.height != height {
+            history.removeAll()
+            opening = nil
+            size = (width, height)
+        }
+        let grid = Grid(luma: luma, spread: Self.spread(luma, width: width, height: height, by: config.tolerance))
+        history.append(grid)
+        let compared = history.dropLast(config.lagFrames).suffix(config.memoryFrames)
+        defer {
+            let kept = config.lagFrames + config.memoryFrames
+            if history.count > kept { history.removeFirst(history.count - kept) }
+        }
+        guard !compared.isEmpty else { return Self.dark(time) }
+
+        let count = width * height
+        var before = [UInt8](repeating: 0, count: count)
+        var wasLit = [UInt8](repeating: 0, count: count)
+        for old in compared {
+            for cell in 0..<count {
+                before[cell] = max(before[cell], old.spread[cell])
+                wasLit[cell] = max(wasLit[cell], old.luma[cell])
+            }
+        }
+        var sample = newLight(in: grid, before: before, wasLit: wasLit, time: time)
+
+        let flash = detector.process(sample)
+        if detector.risingSince == time {
+            opening = Opening(onset: time, before: before)
+            isConfirmed = false
+        } else if flash != nil {
+            isConfirmed = true
+        } else if detector.risingSince == nil, !isConfirmed {
+            opening = nil       // it was too small to be a firework
+        }
+        sample.bloom = followOpening(grid.luma, time: time)
+        return sample
+    }
+
+    // MARK: - New light
+
+    private func newLight(
+        in grid: Grid, before: [UInt8], wasLit: [UInt8], time: CaptureTimestamp
+    ) -> FrameLuminanceSample {
+        let (width, height) = size
+        var lit = 0, gone = 0, peak = 0, total = 0
+        var sumX = 0.0, sumY = 0.0
+        var touchesEdge = false
+        for y in 0..<height {
+            for x in 0..<width {
+                let cell = y * width + x
+                let now = Int(grid.luma[cell])
+                let rise = now - Int(before[cell])
+                if rise > 0 { total += rise }
+                if rise >= minRise, now >= minLuminance {
+                    lit += 1
+                    peak = max(peak, rise)
+                    sumX += Double(x)
+                    sumY += Double(y)
+                    if x == 0 || y == 0 || x == width - 1 || y == height - 1 { touchesEdge = true }
+                }
+                let was = Int(wasLit[cell])
+                if was >= minLuminance, was - Int(grid.spread[cell]) >= minRise { gone += 1 }
+            }
+        }
+        // As much light left as appeared: the phone turned, nothing went off.
+        guard lit > 0, lit >= config.sweepingCells || gone < lit else { return Self.dark(time) }
+        let count = Double(width * height)
+        return FrameLuminanceSample(
+            time: time,
+            meanLuminance: Double(total) / count / 255,
+            peakLuminance: Double(peak) / 255,
+            brightArea: Double(lit) / count,
+            brightCentroid: NormalizedPoint(
+                x: (sumX / Double(lit) + 0.5) / Double(width), y: (sumY / Double(lit) + 0.5) / Double(height)
+            ),
+            atFrameEdge: touchesEdge
+        )
+    }
+
+    private static func dark(_ time: CaptureTimestamp) -> FrameLuminanceSample {
+        FrameLuminanceSample(
+            time: time, meanLuminance: 0, peakLuminance: 0, brightArea: 0,
+            brightCentroid: NormalizedPoint(x: 0.5, y: 0.5)
+        )
+    }
+
+    /// The brightest value within `radius` cells of each cell, first along the rows, then the columns.
+    private static func spread(_ luma: [UInt8], width: Int, height: Int, by radius: Int) -> [UInt8] {
+        guard radius > 0 else { return luma }
+        var rows = [UInt8](repeating: 0, count: width * height)
+        for y in 0..<height {
+            for x in 0..<width {
+                var brightest: UInt8 = 0
+                for near in max(0, x - radius)...min(width - 1, x + radius) {
+                    brightest = max(brightest, luma[y * width + near])
+                }
+                rows[y * width + x] = brightest
+            }
+        }
+        var result = rows
+        for y in 0..<height {
+            for x in 0..<width {
+                var brightest: UInt8 = 0
+                for near in max(0, y - radius)...min(height - 1, y + radius) {
+                    brightest = max(brightest, rows[near * width + x])
+                }
+                result[y * width + x] = brightest
+            }
+        }
+        return result
+    }
+
+    // MARK: - Size
+
+    /// Measures how wide the light has spread since the flash; nil when none is being watched.
+    private func followOpening(_ luma: [UInt8], time: CaptureTimestamp) -> Bloom? {
+        guard var current = opening else { return nil }
+        guard time.seconds - current.onset.seconds <= config.bloomSeconds else {
+            opening = nil
+            return nil
+        }
+        let (width, height) = size
+        var columns = [Int](repeating: 0, count: width)
+        var rows = [Int](repeating: 0, count: height)
+        var lit = 0
+        for y in 0..<height {
+            for x in 0..<width {
+                let cell = y * width + x
+                let now = Int(luma[cell])
+                guard now >= minLuminance, now - Int(current.before[cell]) >= minRise else { continue }
+                lit += 1
+                columns[x] += 1
+                rows[y] += 1
+            }
+        }
+        if lit >= config.minBloomCells {
+            // The narrower way: sparks fall and the rising tail is long, but neither is wide.
+            let across = Double(min(Self.extent(columns, total: lit), Self.extent(rows, total: lit)))
+            current.width = max(current.width, across / Double(width))
+            // A few stray cells may touch the border; a cut-off firework has many there.
+            let border = columns[0] + columns[width - 1] + rows[0] + rows[height - 1]
+            if border * 20 > lit { current.touchesEdge = true }
+        }
+        opening = current
+        guard isConfirmed, current.width > 0 else { return nil }
+        return Bloom(onset: current.onset, width: current.width, touchesEdge: current.touchesEdge)
+    }
+
+    /// How many cells hold the light, leaving out the outermost 2% at either end.
+    private static func extent(_ counts: [Int], total: Int) -> Int {
+        let ignored = total / 50
+        var first = 0, last = counts.count - 1
+        var seen = counts[first]
+        while seen <= ignored, first < last {
+            first += 1
+            seen += counts[first]
+        }
+        seen = counts[last]
+        while seen <= ignored, last > first {
+            last -= 1
+            seen += counts[last]
+        }
+        return last - first + 1
+    }
+}

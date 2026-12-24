@@ -25,6 +25,11 @@ struct ShareCard: View {
             Text("高さ 約 \(Formatting.distance(meters: summary.heightMeters, metric: metric))・光と音から推定")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.8))
+            if let bloom = summary.bloomMeters, let shell = Formatting.shellName(bloomMeters: bloom) {
+                Text("大きさ 約 \(Formatting.roughDistance(meters: bloom, metric: metric))・\(shell)")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.8))
+            }
             Spacer(minLength: 0)
             Text(verbatim: "Hanabi Radar")
                 .font(.system(.headline, design: .rounded))

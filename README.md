@@ -14,9 +14,8 @@
 
 ## 現状（正直な開発ステータス）
 
-このリポジトリは段階的に構築中です。**現時点で完成しているのは、Appleフレームワークに依存しない
-推定数理コア `HanabiCore` とその検証テスト**です。カメラ・音声・センサー取得層、UI、WeatherKit連携、
-SwiftData、StoreKit、広告などのApple依存層は後続で構築します。
+アプリ本体（測定・結果・地図・履歴・設定・購入）まで実装済みで、TestFlight で配信しています。
+実際の花火での精度は未検証です。最新の状況は [STATUS](Docs/STATUS.md)、制限は [KNOWN_LIMITATIONS](Docs/KNOWN_LIMITATIONS.md) を参照してください。
 
 | レイヤー | 状態 |
 |---|---|

@@ -92,10 +92,12 @@ public struct AudioTransientDetectorConfig: Sendable {
 /// Deterministic, explainable bang detector. A transient starts when the energy rises
 /// sharply above a dynamic noise floor with low-frequency content; it completes when the
 /// energy decays. Handclaps/speech (little low band) are rejected. Clipping is flagged.
+/// One bang gives one transient: its own rumble, or a noise that stays, becomes the new floor.
 public final class AudioTransientDetector {
     private let config: AudioTransientDetectorConfig
     private var floorEnergies: [Double] = []
     private var rising = false
+    private var sinceOnset: [Double] = []
     private var onset: AudioFeatureFrame?
     private var peak: AudioFeatureFrame?
     private var risingFrames = 0
@@ -118,6 +120,7 @@ public final class AudioTransientDetector {
                 onset = frame
                 peak = frame
                 risingFrames = 0
+                sinceOnset = [frame.energy]
                 clippingSeen = frame.clippingFraction >= config.clippingThreshold
                 return nil
             }
@@ -126,6 +129,7 @@ public final class AudioTransientDetector {
         }
 
         risingFrames += 1
+        sinceOnset.append(frame.energy)
         if frame.clippingFraction >= config.clippingThreshold { clippingSeen = true }
         if let currentPeak = peak, frame.energy > currentPeak.energy { peak = frame }
         let trackedPeak = peak?.energy ?? frame.energy
@@ -138,7 +142,7 @@ public final class AudioTransientDetector {
         peak = nil
         risingFrames = 0
         clippingSeen = false
-        pushFloor(frame)
+        floorEnergies = Array(sinceOnset.suffix(config.floorWindow))
         return candidate
     }
 

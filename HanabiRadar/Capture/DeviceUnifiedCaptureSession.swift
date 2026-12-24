@@ -27,6 +27,9 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
     private var onEvent: (@Sendable (UnifiedEvent) -> Void)?
     private var resources: Set<CaptureResource> = []
     private var routeObserver: NSObjectProtocol?
+    private var errorObserver: NSObjectProtocol?
+    /// Finds new light among steady lights; touched only on `queue`, once frames arrive.
+    private var skyAnalyzer = SkyChangeAnalyzer()
     /// Windows the microphone PCM into `AudioFeatureFrame`s. Created lazily once the real
     /// sample rate is known; touched only on `queue` (captureOutput / teardown).
     private var audioExtractor: AudioFeatureExtractor?
@@ -35,6 +38,7 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
 
     func start(_ onEvent: @escaping @Sendable (UnifiedEvent) -> Void) async throws {
         setHandler(onEvent)
+        skyAnalyzer = SkyChangeAnalyzer()       // no frames arrive yet
         try configure()
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             queue.async {
@@ -44,6 +48,7 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
         }
         insert(.session)
         addRouteObserver()
+        addErrorObserver()
     }
 
     func stop() async {
@@ -65,6 +70,10 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
             NotificationCenter.default.removeObserver(observer)
         }
         routeObserver = nil
+        if let errorObserver {
+            NotificationCenter.default.removeObserver(errorObserver)
+        }
+        errorObserver = nil
         setHandler(nil)
         clearResources()
     }
@@ -100,6 +109,24 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
     }
 
     private func configure() throws {
+        // After the commit: applying the preset would undo the frame rate.
+        prepareForNight(try addInputsAndOutputs())
+    }
+
+    /// Fireworks are far away, and a dark sky must not slow the camera down: the flash can't be
+    /// timed better than one frame.
+    private func prepareForNight(_ camera: AVCaptureDevice) {
+        guard (try? camera.lockForConfiguration()) != nil else { return }
+        defer { camera.unlockForConfiguration() }
+        if camera.isAutoFocusRangeRestrictionSupported {
+            camera.autoFocusRangeRestriction = .far
+        }
+        if camera.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }) {
+            camera.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
+        }
+    }
+
+    private func addInputsAndOutputs() throws -> AVCaptureDevice {
         session.beginConfiguration()
         defer { session.commitConfiguration() }
         session.sessionPreset = .high
@@ -128,6 +155,10 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
             if connection.isVideoRotationAngleSupported(0) {
                 connection.videoRotationAngle = 0
             }
+            // Stabilizing shifts the picture against the attitude it is combined with.
+            if connection.isVideoStabilizationSupported {
+                connection.preferredVideoStabilizationMode = .off
+            }
             if connection.isCameraIntrinsicMatrixDeliverySupported {
                 connection.isCameraIntrinsicMatrixDeliveryEnabled = true
             }
@@ -142,6 +173,20 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
                 session.addOutput(audioOutput)
                 insert(.audioOutput)
                 insert(.audioDelegate)
+            }
+        }
+        return camera
+    }
+
+    /// The system can reset its media services at any time; the session then stays stopped.
+    private func addErrorObserver() {
+        errorObserver = NotificationCenter.default.addObserver(
+            forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.queue.async {
+                let isWanted = self.lock.withLock { self.onEvent != nil }
+                if isWanted, !self.session.isRunning, !self.session.inputs.isEmpty { self.session.startRunning() }
             }
         }
     }
@@ -243,40 +288,44 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
         let fullWidth = CVPixelBufferGetWidth(pixelBuffer)
         let fullHeight = CVPixelBufferGetHeight(pixelBuffer)
         let intrinsics = cameraIntrinsics(from: sampleBuffer, width: fullWidth, height: fullHeight)
-        let luminance = Self.luminance(from: pixelBuffer, time: time)
-        return .video(luminance, metadata: FrameMetadata(intrinsics: intrinsics, lensIdentifier: "wide", frameRate: 0))
+        let sky = luminance(from: pixelBuffer, time: time)
+        return .video(sky, metadata: FrameMetadata(intrinsics: intrinsics, lensIdentifier: "wide", frameRate: 0))
     }
 
-    /// Downsamples the Y (luma) plane of a bi-planar 4:2:0 buffer into a small grid and
-    /// extracts luminance features with the pure `FrameLuminanceExtractor`.
-    private static func luminance(from pixelBuffer: CVPixelBuffer, time: CaptureTimestamp) -> FrameLuminanceSample {
+    /// Downsamples the Y (luma) plane of a bi-planar 4:2:0 buffer into a small grid of square
+    /// cells and lets the pure `SkyChangeAnalyzer` find the new light in it.
+    private func luminance(from pixelBuffer: CVPixelBuffer, time: CaptureTimestamp) -> FrameLuminanceSample {
         CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
 
         guard CVPixelBufferGetPlaneCount(pixelBuffer) > 0,
               let base = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0) else {
-            return emptyLuminance(time)
+            return Self.emptyLuminance(time)
         }
         let planeWidth = CVPixelBufferGetWidthOfPlane(pixelBuffer, 0)
         let planeHeight = CVPixelBufferGetHeightOfPlane(pixelBuffer, 0)
         let rowStride = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
-        guard planeWidth > 0, planeHeight > 0 else { return emptyLuminance(time) }
+        guard planeWidth > 0, planeHeight > 0 else { return Self.emptyLuminance(time) }
 
         let bytes = base.assumingMemoryBound(to: UInt8.self)
         let cols = min(96, planeWidth)
-        let rows = min(72, planeHeight)
+        let rows = max(1, cols * planeHeight / planeWidth)
         var grid = [UInt8](repeating: 0, count: cols * rows)
         var index = 0
         for r in 0..<rows {
-            let srcY = r * planeHeight / rows
-            let rowPtr = bytes + srcY * rowStride
             for c in 0..<cols {
-                let srcX = c * planeWidth / cols
-                grid[index] = rowPtr[srcX]
+                // The brightest of nine points spread over the cell: sparks are smaller than a cell.
+                var brightest: UInt8 = 0
+                for part in 0..<9 {
+                    let y = (r * 6 + part / 3 * 2 + 1) * planeHeight / (rows * 6)
+                    let x = (c * 6 + part % 3 * 2 + 1) * planeWidth / (cols * 6)
+                    brightest = max(brightest, bytes[y * rowStride + x])
+                }
+                grid[index] = brightest
                 index += 1
             }
         }
-        return FrameLuminanceExtractor.features(luma: grid, width: cols, height: rows, time: time)
+        return skyAnalyzer.process(luma: grid, width: cols, height: rows, time: time)
     }
 
     /// The per-frame camera intrinsic matrix delivered on the sample buffer (enabled in

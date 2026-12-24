@@ -10,6 +10,8 @@ struct LiveMeasurement: Equatable, Identifiable {
     let flashSeconds: Double
     let delaySeconds: Double
     let distanceMeters: Double
+    /// How wide it opened, if that could be measured.
+    var bloomMeters: Double?
 }
 
 /// What is known so far in a running session. Pure, so it is unit-tested without sensors.
@@ -34,7 +36,8 @@ struct LiveMeasurements: Equatable {
         let measured = kept.enumerated().map { index, pair in
             LiveMeasurement(
                 id: index + 1, flashSeconds: pair.best.flash.onsetTime.seconds,
-                delaySeconds: pair.best.deltaT, distanceMeters: pair.best.deltaT * soundSpeed
+                delaySeconds: pair.best.deltaT, distanceMeters: pair.best.deltaT * soundSpeed,
+                bloomMeters: pair.best.flash.bloomAngle.map { $0 * pair.best.deltaT * soundSpeed }
             )
         }
         // Sound arrives in order, so only flashes after the last matched one can still be waited for.

@@ -17,6 +17,8 @@ struct RecordedMeasurement: Codable, Equatable {
     struct Flash: Codable, Equatable {
         var onset, peak, centroidX, centroidY, peakLuminance, brightArea, visualConfidence: Double
         var atFrameEdge: Bool
+        /// Missing in older files.
+        var bloomAngle: Double?
     }
     struct Transient: Codable, Equatable {
         var onset, peak, peakEnergy, transientConfidence, echoProbability: Double
@@ -83,7 +85,8 @@ struct RecordedMeasurement: Codable, Equatable {
                 onsetTime: CaptureTimestamp(seconds: $0.onset), peakTime: CaptureTimestamp(seconds: $0.peak),
                 centroid: NormalizedPoint(x: $0.centroidX, y: $0.centroidY),
                 peakLuminance: $0.peakLuminance, brightArea: $0.brightArea,
-                visualConfidence: $0.visualConfidence, atFrameEdge: $0.atFrameEdge
+                visualConfidence: $0.visualConfidence, atFrameEdge: $0.atFrameEdge,
+                bloomAngle: $0.bloomAngle
             )
         }
     }
@@ -139,8 +142,12 @@ struct RecordedMeasurement: Codable, Equatable {
     ) -> RecordedMeasurement {
         // Only attitudes around a flash matter; a full session holds over 100,000 of them.
         let allAttitudes = timeline.attitude.orderedItems
+        // Both are in time order, so one pass is enough.
+        let onsets = flashes.map(\.onsetTime.seconds).sorted()
+        var next = 0
         let nearFlashes = allAttitudes.filter { sample in
-            flashes.contains { abs($0.onsetTime.seconds - sample.time.seconds) <= 0.5 }
+            while next < onsets.count, onsets[next] + 0.5 < sample.time.seconds { next += 1 }
+            return next < onsets.count && onsets[next] - 0.5 <= sample.time.seconds
         }
         let attitudes = nearFlashes.isEmpty ? allAttitudes : nearFlashes
         return RecordedMeasurement(
@@ -166,7 +173,8 @@ struct RecordedMeasurement: Codable, Equatable {
                     onset: $0.onsetTime.seconds, peak: $0.peakTime.seconds,
                     centroidX: $0.centroid.x, centroidY: $0.centroid.y,
                     peakLuminance: $0.peakLuminance, brightArea: $0.brightArea,
-                    visualConfidence: $0.visualConfidence, atFrameEdge: $0.atFrameEdge
+                    visualConfidence: $0.visualConfidence, atFrameEdge: $0.atFrameEdge,
+                    bloomAngle: $0.bloomAngle
                 )
             },
             transients: transients.map {

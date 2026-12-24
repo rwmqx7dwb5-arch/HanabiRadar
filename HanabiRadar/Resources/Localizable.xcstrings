@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "開いた大きさ（目安）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Size when open (rough)" } }
+      }
+    },
+    "最も大きい" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Largest" } }
+      }
+    },
+    "大きさ 約 %@・%@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "≈%1$@ wide · %2$@" } }
+      }
+    },
+    "光ってから %@で音が届きました。開いた大きさは約 %@（%@）です。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The sound took %1$@. It opened about %2$@ wide: %3$@." } }
+      }
+    },
     "立体" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "3D" } }

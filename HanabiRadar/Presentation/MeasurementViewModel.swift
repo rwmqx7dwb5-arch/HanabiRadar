@@ -87,6 +87,8 @@ final class MeasurementViewModel: ObservableObject {
     private var telemetry = Telemetry()
     private var lastTelemetryAt: Double?
     private var lastAimAt: Double?
+    /// A firework grew since the live figures were last worked out.
+    private var sizeChanged = false
 
     private struct Telemetry {
         var videoFrames = 0
@@ -228,7 +230,8 @@ final class MeasurementViewModel: ObservableObject {
             telemetry.videoFrames += 1
             telemetry.peakLuminance = luminance.peakLuminance
             latestIntrinsics = metadata.intrinsics
-            if let flash = flashDetector.process(luminance) {
+            if let bloom = luminance.bloom { follow(bloom, at: sample.time) }
+            if let flash = flashDetector.process(luminance), !isTurning(at: flash.onsetTime) {
                 flashes.append(flash)
                 missedBang = false
                 rememberDirection(of: flash)
@@ -274,6 +277,27 @@ final class MeasurementViewModel: ObservableObject {
         )
     }
 
+    /// Lights sweep through the picture while the phone is swung around; none of them is a flash.
+    private func isTurning(at time: CaptureTimestamp) -> Bool {
+        let before = CaptureTimestamp(seconds: time.seconds - 0.2)
+        return (coordinator?.timeline.turnDegrees(from: before, to: time) ?? 0) > Self.maxTurnDegrees
+    }
+
+    /// How far the phone may turn within 0.2 s of a flash, or while a firework opens.
+    private static let maxTurnDegrees = 3.0
+
+    /// Keeps the size of a firework while it opens. It counts only if the phone was held still.
+    private func follow(_ bloom: Bloom, at time: CaptureTimestamp) {
+        guard let index = flashes.lastIndex(where: { abs($0.onsetTime.seconds - bloom.onset.seconds) < 0.001 }),
+              let intrinsics = usableIntrinsics,
+              (coordinator?.timeline.turnDegrees(from: bloom.onset, to: time) ?? 0) <= Self.maxTurnDegrees
+        else { return }
+        let angle = bloom.angle(at: flashes[index].centroid, intrinsics: intrinsics)
+        guard angle != flashes[index].bloomAngle else { return }
+        flashes[index].bloomAngle = angle
+        sizeChanged = true
+    }
+
     private func rememberDirection(of flash: FlashCandidate) {
         guard let intrinsics = usableIntrinsics,
               let attitude = coordinator?.timeline.interpolatedAttitude(at: flash.onsetTime) else { return }
@@ -308,6 +332,10 @@ final class MeasurementViewModel: ObservableObject {
         audioSamples = telemetry.audioSamples
         latestPeakLuminance = telemetry.peakLuminance
         latestAudioEnergy = telemetry.audioEnergy
+        if sizeChanged {
+            sizeChanged = false
+            refreshLive()
+        }
         if let pending = live.pendingFlashSeconds, seconds - pending > LiveMeasurements.maxWaitSeconds {
             refreshLive()      // that bang is not coming any more
             missedBang = true
@@ -453,6 +481,7 @@ final class MeasurementViewModel: ObservableObject {
         telemetry = Telemetry()
         lastTelemetryAt = nil
         lastAimAt = nil
+        sizeChanged = false
         saved = false
     }
 

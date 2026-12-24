@@ -92,7 +92,7 @@ final class AudioFeatureExtractorTests: XCTestCase {
         let frames = ex.process([Float](repeating: 0, count: 200), startTime: CaptureTimestamp(seconds: 0))
         XCTAssertEqual(frames.count, 3)
         // A follow-up batch completes the next window using the buffered remainder.
-        let more = ex.process([Float](repeating: 0, count: 56), startTime: CaptureTimestamp(seconds: 1))
+        let more = ex.process([Float](repeating: 0, count: 56), startTime: CaptureTimestamp(seconds: 200.0 / 6_400.0))
         XCTAssertEqual(more.count, 1)
     }
 
@@ -102,6 +102,27 @@ final class AudioFeatureExtractorTests: XCTestCase {
         XCTAssertEqual(frames.count, 2)
         XCTAssertEqual(frames[0].time.seconds, 5.0, accuracy: 1e-9)
         XCTAssertEqual(frames[1].time.seconds, 5.0 + 64.0 / 6_400.0, accuracy: 1e-9)  // +0.01 s
+    }
+
+    func testAGapDoesNotShiftLaterTimestamps() {
+        let ex = AudioFeatureExtractor(config: config)
+        _ = ex.process([Float](repeating: 0, count: 100), startTime: CaptureTimestamp(seconds: 0))
+        // The microphone was taken away for 20 s, e.g. by a phone call.
+        let frames = ex.process([Float](repeating: 0, count: 64), startTime: CaptureTimestamp(seconds: 20))
+        XCTAssertEqual(frames.map(\.time.seconds), [20])
+    }
+
+    func testASlightlyFastMicrophoneClockDoesNotAddUp() throws {
+        let ex = AudioFeatureExtractor(config: config)
+        // 100 ppm off for 1000 s would be 0.1 s, or 34 m of distance.
+        var last: AudioFeatureFrame?
+        var start = 0.0
+        for _ in 0..<10_000 {
+            last = ex.process([Float](repeating: 0, count: 640), startTime: CaptureTimestamp(seconds: start)).last ?? last
+            start += 0.1 * 1.0001
+        }
+        let expected = start - 64.0 / 6_400.0
+        XCTAssertEqual(try XCTUnwrap(last).time.seconds, expected, accuracy: 0.002)
     }
 
     func testResetClearsBufferedRemainder() {
@@ -149,7 +170,7 @@ final class AudioFeatureExtractorOverlapTests: XCTestCase {
         XCTAssertEqual(first.count, 1)
         XCTAssertEqual(first[0].time.seconds, 0, accuracy: 1e-9)
         // The next batch continues on the same hop grid (times anchored at the first sample).
-        let second = ex.process([Float](repeating: 0, count: 48), startTime: CaptureTimestamp(seconds: 1))
+        let second = ex.process([Float](repeating: 0, count: 48), startTime: CaptureTimestamp(seconds: 80.0 / 6_400.0))
         XCTAssertEqual(second.count, 2)
         XCTAssertEqual(second[0].time.seconds, 32.0 / 6_400.0, accuracy: 1e-9)
         XCTAssertEqual(second[1].time.seconds, 64.0 / 6_400.0, accuracy: 1e-9)

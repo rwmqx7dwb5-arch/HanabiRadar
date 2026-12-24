@@ -64,4 +64,30 @@ final class AudioTransientDetectorTests: XCTestCase {
         XCTAssertEqual(candidates.count, 1)
         XCTAssertTrue(candidates[0].clippingDetected)
     }
+
+    func testARumblingBangCountsOnce() {
+        var frames = floor(count: 30)
+        // Dies away over many windows, each of them still far above the quiet before.
+        for i in 0..<60 {
+            let energy = 0.8 * pow(0.93, Double(i))
+            frames.append(frame(Double(30 + i), energy: energy, flux: 0.25, lowBand: energy * 0.6))
+        }
+        XCTAssertEqual(run(frames).count, 1)
+    }
+
+    func testANoiseThatStaysIsNotASeriesOfBangs() {
+        var frames = floor(count: 30)
+        for i in 0..<300 { frames.append(frame(Double(30 + i), energy: 0.3, flux: 0.25, lowBand: 0.2)) }
+        XCTAssertLessThanOrEqual(run(frames).count, 1)
+    }
+
+    func testTheNextBangIsHeardSoonAfter() {
+        var frames = floor(count: 30)
+        for start in [30, 60] {
+            frames.append(frame(Double(start), energy: 0.5, flux: 0.3, lowBand: 0.3))
+            frames.append(frame(Double(start + 1), energy: 0.7, flux: 0.2, lowBand: 0.42))
+            for i in 2..<30 { frames.append(frame(Double(start + i), energy: 0.02, flux: 0.05, lowBand: 0.01)) }
+        }
+        XCTAssertEqual(run(frames).map(\.onsetTime.seconds), [30, 60])
+    }
 }
