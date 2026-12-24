@@ -24,6 +24,8 @@ struct RecordedMeasurement: Codable, Equatable {
         var onset, peak, peakEnergy, transientConfidence, echoProbability: Double
         var clippingDetected: Bool
     }
+    /// How far off (degrees) the compass said it might be at a flash.
+    struct Heading: Codable, Equatable { var t, accuracy: Double }
     struct Intrinsics: Codable, Equatable { var fx, fy, cx, cy, width, height: Double }
 
     var version = RecordedMeasurement.currentVersion
@@ -36,6 +38,10 @@ struct RecordedMeasurement: Codable, Equatable {
     var locations: [Location]
     var flashes: [Flash]
     var transients: [Transient]
+    /// Missing in older files, like the next one.
+    var headings: [Heading]?
+    /// The least error (degrees, one sigma) to assume for the direction, when it is more than usual.
+    var minimumHeadingDegrees: Double?
 
     enum LoadError: Error, Equatable {
         case unsupportedVersion(Int)
@@ -63,7 +69,7 @@ struct RecordedMeasurement: Codable, Equatable {
     // MARK: Convert to engine types
 
     func timeline() -> SynchronizedTimeline {
-        var timeline = SynchronizedTimeline(capacity: Swift.max(200, attitudes.count + locations.count + 16))
+        var timeline = SynchronizedTimeline(capacity: Swift.max(200, attitudes.count + locations.count + (headings?.count ?? 0) + 16))
         for a in attitudes {
             timeline.recordAttitude(Quaternion(w: a.w, x: a.x, y: a.y, z: a.z), at: CaptureTimestamp(seconds: a.t))
         }
@@ -74,6 +80,11 @@ struct RecordedMeasurement: Codable, Equatable {
                     horizontalAccuracy: l.horizontalAccuracy, verticalAccuracy: l.verticalAccuracy
                 ),
                 at: CaptureTimestamp(seconds: l.t)
+            )
+        }
+        for h in headings ?? [] {
+            timeline.recordHeading(
+                HeadingSample(trueHeadingDegrees: 0, accuracyDegrees: h.accuracy), at: CaptureTimestamp(seconds: h.t)
             )
         }
         return timeline
@@ -109,28 +120,35 @@ struct RecordedMeasurement: Codable, Equatable {
     }
 
     /// Re-runs the production analysis (pairing → estimate → Monte Carlo) on the recording,
-    /// with no network providers so the replay is deterministic.
-    func replay() async -> SessionAnalyzer.Result? {
-        let accuracy = timeline().locationAccuracySummary()
+    /// without network providers unless given, so the replay is deterministic.
+    func replay(
+        elevationProvider: ElevationProviding? = nil, weatherProvider: WeatherConditionsProviding? = nil,
+        excludedFlashes: Set<Double> = []
+    ) async -> SessionAnalyzer.Result? {
+        let timeline = self.timeline()
+        let accuracy = timeline.locationAccuracySummary()
         let conditions = SessionAnalyzer.Conditions(
             weather: WeatherConditions(temperatureCelsius: temperatureCelsius),
             horizontalAccuracy: accuracy?.horizontal ?? 10,
             verticalAccuracy: accuracy?.vertical ?? 15,
             headingAccuracyDegrees: 6,
-            frameRate: 30
+            frameRate: 30,
+            minimumHeadingDegrees: minimumHeadingDegrees ?? CompassAccuracy.bestSigma
         )
         return await SessionAnalyzer().analyze(
             flashes: flashCandidates(), transients: transientCandidates(),
-            timeline: timeline(), intrinsics: cameraIntrinsics(), conditions: conditions,
-            cameraToDevice: cameraToDevice.map { Quaternion(w: $0.w, x: $0.x, y: $0.y, z: $0.z) } ?? .identity
+            timeline: timeline, intrinsics: cameraIntrinsics(), conditions: conditions,
+            cameraToDevice: cameraToDevice.map { Quaternion(w: $0.w, x: $0.x, y: $0.y, z: $0.z) } ?? .identity,
+            elevationProvider: elevationProvider, weatherProvider: weatherProvider, excludedFlashes: excludedFlashes
         )
     }
 
     // MARK: Live recording
 
     /// Snapshots a live session (the exact inputs `SessionAnalyzer` consumed) so it can be
-    /// exported and replayed later for regression. Heading samples are not part of the format
-    /// (the estimator derives orientation from the attitude quaternion).
+    /// exported and replayed later for regression. Of the compass only its accuracy is kept: the
+    /// estimator derives the direction from the attitude quaternion. `compact` keeps just what the
+    /// estimate needs, for the draft that is written again and again while measuring.
     static func capture(
         flashes: [FlashCandidate],
         transients: [AudioTransientCandidate],
@@ -138,18 +156,31 @@ struct RecordedMeasurement: Codable, Equatable {
         intrinsics: CameraIntrinsics,
         cameraToDevice: Quaternion? = nil,
         temperatureCelsius: Double,
+        minimumHeadingDegrees: Double? = nil,
+        compact: Bool = false,
         note: String? = nil
     ) -> RecordedMeasurement {
         // Only attitudes around a flash matter; a full session holds over 100,000 of them.
         let allAttitudes = timeline.attitude.orderedItems
         // Both are in time order, so one pass is enough.
         let onsets = flashes.map(\.onsetTime.seconds).sorted()
+        let reach = compact ? 0.06 : 0.5
         var next = 0
         let nearFlashes = allAttitudes.filter { sample in
-            while next < onsets.count, onsets[next] + 0.5 < sample.time.seconds { next += 1 }
-            return next < onsets.count && onsets[next] - 0.5 <= sample.time.seconds
+            while next < onsets.count, onsets[next] + reach < sample.time.seconds { next += 1 }
+            return next < onsets.count && onsets[next] - reach <= sample.time.seconds
         }
         let attitudes = nearFlashes.isEmpty ? allAttitudes : nearFlashes
+        var locations = timeline.location.orderedItems
+        if compact {
+            let used = Set(onsets.compactMap { timeline.observerFix(at: CaptureTimestamp(seconds: $0))?.time.seconds })
+            locations.removeAll { !used.contains($0.time.seconds) }
+        }
+        let headings = onsets.compactMap { onset in
+            timeline.nearestHeading(at: CaptureTimestamp(seconds: onset)).map {
+                Heading(t: onset, accuracy: $0.sample.accuracyDegrees)
+            }
+        }
         return RecordedMeasurement(
             note: note,
             temperatureCelsius: temperatureCelsius,
@@ -161,7 +192,7 @@ struct RecordedMeasurement: Codable, Equatable {
             attitudes: attitudes.map {
                 Attitude(t: $0.time.seconds, w: $0.value.w, x: $0.value.x, y: $0.value.y, z: $0.value.z)
             },
-            locations: timeline.location.orderedItems.map {
+            locations: locations.map {
                 Location(
                     t: $0.time.seconds, latitude: $0.value.coordinate.latitude,
                     longitude: $0.value.coordinate.longitude, altitude: $0.value.coordinate.altitude,
@@ -183,7 +214,9 @@ struct RecordedMeasurement: Codable, Equatable {
                     transientConfidence: $0.transientConfidence, echoProbability: $0.echoProbability,
                     clippingDetected: $0.clippingDetected
                 )
-            }
+            },
+            headings: headings.isEmpty ? nil : headings,
+            minimumHeadingDegrees: minimumHeadingDegrees
         )
     }
 

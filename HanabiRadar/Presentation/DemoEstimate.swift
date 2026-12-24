@@ -50,7 +50,8 @@ enum DemoEstimate {
         )
         return SessionAnalyzer.Burst(
             id: id, estimate: estimate, uncertainty: uncertainty,
-            clusterWeight: uncertainty.confidence, flashSeconds: Double(id), bloomAngle: bloom
+            clusterWeight: uncertainty.confidence, flashSeconds: Double(id), bloomAngle: bloom,
+            elapsedSeconds: [0, 55, 100, 170][(id - 1) % 4]
         )
     }
 }

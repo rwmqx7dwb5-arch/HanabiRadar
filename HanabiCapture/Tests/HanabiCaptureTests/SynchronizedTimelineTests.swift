@@ -18,6 +18,36 @@ final class SynchronizedTimelineTests: XCTestCase {
         XCTAssertEqual(r.y, sin(Double.pi / 4), accuracy: 1e-6)
     }
 
+    private func fix(_ latitude: Double, accuracy: Double, vertical: Double = 8) -> LocationSample {
+        LocationSample(
+            coordinate: GeodeticCoordinate(latitude: latitude, longitude: 139, altitude: 0),
+            horizontalAccuracy: accuracy, verticalAccuracy: vertical
+        )
+    }
+
+    func testTheObserverIsTheSharpestRecentFixNotTheNearest() {
+        var timeline = SynchronizedTimeline(capacity: 100)
+        timeline.recordLocation(fix(35, accuracy: 300), at: CaptureTimestamp(seconds: 0))
+        timeline.recordLocation(fix(36, accuracy: 5), at: CaptureTimestamp(seconds: 20))
+        timeline.recordLocation(fix(37, accuracy: 5), at: CaptureTimestamp(seconds: 1000))
+        func latitude(_ seconds: Double) -> Double? {
+            timeline.observerFix(at: CaptureTimestamp(seconds: seconds))?.value.coordinate.latitude
+        }
+        XCTAssertEqual(latitude(1), 36)
+        XCTAssertEqual(latitude(990), 37, "the user may have moved since")
+        XCTAssertEqual(latitude(500), 36, "an old fix is better than none")
+    }
+
+    func testTheObserverPrefersAKnownAltitudeAndSkipsInvalidFixes() {
+        var timeline = SynchronizedTimeline(capacity: 100)
+        XCTAssertNil(timeline.observerFix(at: CaptureTimestamp(seconds: 0)))
+        timeline.recordLocation(fix(35, accuracy: -1), at: CaptureTimestamp(seconds: 0))
+        XCTAssertNil(timeline.observerFix(at: CaptureTimestamp(seconds: 0)))
+        timeline.recordLocation(fix(36, accuracy: 5, vertical: -1), at: CaptureTimestamp(seconds: 1))
+        timeline.recordLocation(fix(37, accuracy: 10), at: CaptureTimestamp(seconds: 2))
+        XCTAssertEqual(timeline.observerFix(at: CaptureTimestamp(seconds: 1))?.value.coordinate.latitude, 37)
+    }
+
     func testNearestLocationWithLag() {
         var timeline = SynchronizedTimeline(capacity: 100)
         let a = LocationSample(

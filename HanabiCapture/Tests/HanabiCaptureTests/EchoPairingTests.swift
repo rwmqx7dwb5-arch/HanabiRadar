@@ -1,4 +1,5 @@
 import XCTest
+import Foundation
 @testable import HanabiCapture
 
 final class EchoPairingTests: XCTestCase {
@@ -55,6 +56,20 @@ final class EchoPairingTests: XCTestCase {
         XCTAssertGreaterThan(bursts[0].best.pairingConfidence, 0.7)
         XCTAssertEqual(bursts[0].alternatives.count, 1)
         XCTAssertEqual(bursts[0].alternatives[0].audio, echoey)
+    }
+
+    func testALongShowIsPairedCorrectlyAndQuickly() {
+        // Two hours, a firework every 6 s, each heard 4 s later with an echo behind it.
+        let flashes = (0..<1200).map { flash(Double($0) * 6) }
+        let sounds = (0..<1200).flatMap { index -> [AudioTransientCandidate] in
+            let bang = Double(index) * 6 + 4
+            return [transient(bang, energy: 0.8), transient(bang + 0.4, energy: 0.2)]
+        }
+        let start = Date()
+        let pairs = EventPairingEngine().pair(flashes: flashes, audio: EchoDetector().annotate(sounds.reversed()))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3, "it runs again for every flash and bang")
+        XCTAssertEqual(pairs.count, 1200)
+        XCTAssertTrue(pairs.allSatisfy { abs($0.best.deltaT - 4) < 1e-6 })
     }
 
     func testAudioTooSoonIsNotPaired() {

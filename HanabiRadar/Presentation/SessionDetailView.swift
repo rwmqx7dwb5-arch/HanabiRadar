@@ -18,17 +18,24 @@ struct SessionDetailView: View {
         // Decoded once per redraw, not once per use.
         let bursts = session.bursts
         let selected = bursts.first { $0.id == selectedID } ?? best(of: bursts)
-        ScrollView {
-            VStack(spacing: 16) {
-                if let selected {
-                    burstCards(bursts, selected: selected)
-                } else {
-                    summaryCard
-                    observerCard
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 16) {
+                    if let selected {
+                        burstCards(bursts, selected: selected) { id in
+                            withAnimation(.snappy) {
+                                selectedID = id
+                                proxy.scrollTo(Self.storyID, anchor: .top)
+                            }
+                        }
+                    } else {
+                        summaryCard
+                        observerCard
+                    }
+                    recordCard
                 }
-                recordCard
+                .padding()
             }
-            .padding()
         }
         .background(NightBackground())
         .focusedScreen()
@@ -93,15 +100,33 @@ struct SessionDetailView: View {
         bursts.max { $0.confidence < $1.confidence }
     }
 
+    private static let storyID = "story"
+
+    /// `onShow` selects a burst from further down and brings its figures into view.
     @ViewBuilder
-    private func burstCards(_ bursts: [BurstSummary], selected: BurstSummary) -> some View {
+    private func burstCards(
+        _ bursts: [BurstSummary], selected: BurstSummary, onShow: @escaping (Int) -> Void
+    ) -> some View {
+        let sites = session.launchSites
         BurstStory(bursts: bursts, selected: selected, metric: metric, allowsHaptics: true) { id in
             withAnimation(.snappy) { selectedID = id }
         }
-        BurstMapCard(model: BurstMapModel.build(
-            observer: GeodeticCoordinate(latitude: session.latitude, longitude: session.longitude), summary: selected
-        ))
-        .id(selected.id)
+        .id(Self.storyID)
+        if let statistics = ShowStatistics(bursts) {
+            ShowSummaryCard(statistics: statistics, metric: metric, onSelect: onShow)
+        }
+        BurstMapCard(model: mapModel(of: selected, sites: sites))
+            .id(selected.id)
+        if !sites.isEmpty {
+            LaunchSiteCard(sites: sites, metric: metric)
+        }
+    }
+
+    private func mapModel(of burst: BurstSummary, sites: [LaunchSite]) -> BurstMapModel {
+        let observer = GeodeticCoordinate(latitude: session.latitude, longitude: session.longitude)
+        var model = BurstMapModel.build(observer: observer, summary: burst)
+        model.add(sites, observer: observer)
+        return model
     }
 
     /// For sessions saved before the bursts were kept.

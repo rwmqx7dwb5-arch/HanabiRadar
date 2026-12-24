@@ -65,7 +65,10 @@ struct MeasurementView: View {
         .onChange(of: scenePhase) { _, phase in
             // Other apps must not inherit the dark screen.
             applyDimming(isDimmed && phase == .active)
-            guard phase == .active else { return }
+            guard phase == .active else {
+                model.saveDraft()
+                return
+            }
             Task { await model.assessPermissions() }
         }
         .onChange(of: isDimmed) { _, dimmed in applyDimming(dimmed) }
@@ -73,7 +76,7 @@ struct MeasurementView: View {
         .onChange(of: model.bangEventID) { _, _ in pulse($bangActive) }
         .sheet(isPresented: resultSheetBinding) {
             if let result = model.analysis {
-                MeasurementResultSheet(model: model, result: result) { onClose(model.hasShownResult) }
+                MeasurementResultSheet(model: model, result: result, onFinish: leave)
             }
         }
         .alert(issueTitle, isPresented: issueBinding) {
@@ -81,6 +84,12 @@ struct MeasurementView: View {
         } message: {
             Text(issueMessage)
         }
+    }
+
+    /// Ends the measurement on the user's word, so nothing of it is offered again later.
+    private func leave() {
+        model.discardDraft()
+        onClose(model.hasShownResult)
     }
 
     /// A bright screen spoils the night for everyone around, and for the user's own eyes.
@@ -155,7 +164,7 @@ struct MeasurementView: View {
     private var topBar: some View {
         HStack(spacing: 10) {
             Button {
-                if model.hasUnsavedMeasurements { confirmingClose = true } else { onClose(model.hasShownResult) }
+                if model.hasUnsavedMeasurements { confirmingClose = true } else { leave() }
             } label: {
                 OverlayIconLabel(symbol: "xmark")
             }
@@ -165,7 +174,7 @@ struct MeasurementView: View {
                 "保存していない測定があります", isPresented: $confirmingClose, titleVisibility: .visible
             ) {
                 Button("結果を見て保存する") { Task { await model.analyze() } }
-                Button("保存せずに終了", role: .destructive) { onClose(model.hasShownResult) }
+                Button("保存せずに終了", role: .destructive, action: leave)
                 Button("測定を続ける", role: .cancel) {}
             }
 
@@ -229,13 +238,17 @@ struct MeasurementView: View {
                 if model.capability == .manualLocation {
                     manualLocationButton
                 }
+                if model.isInterrupted {
+                    notice("カメラかマイクがほかで使われているため、測定を中断しています。", symbol: "pause.circle")
+                }
+                if model.usesExternalMicrophone {
+                    notice("外部のマイクが使われています。音が遅れて距離がずれるので、イヤホンなどを外してください。", symbol: "headphones")
+                }
+                if model.compassIsPoor {
+                    notice("方位の誤差が大きくなっています。磁石や金属から離し、iPhone を 8 の字に動かしてください。", symbol: "location.north.circle")
+                }
                 if model.stage == .running, model.capability == .full, model.locationCount == 0 {
-                    Label("現在地を取得しています…", systemImage: "location.magnifyingglass")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(.black.opacity(0.5), in: Capsule())
+                    notice("現在地を取得しています…", symbol: "location.magnifyingglass")
                 }
                 if showingSensors {
                     sensorCard
@@ -244,6 +257,16 @@ struct MeasurementView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private func notice(_ text: LocalizedStringKey, symbol: String) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 17))
     }
 
     // MARK: - Bottom panel
@@ -469,8 +492,10 @@ struct MeasurementView: View {
         .background(.black.opacity(0.5), in: Capsule())
         .accessibilityIdentifier("set-manual-location")
         .sheet(isPresented: $showingManualLocation) {
-            ManualLocationView(initialObserver: model.manualObserver) { coordinate in
-                model.setManualLocation(coordinate)
+            ManualLocationView(
+                initialObserver: model.manualObserver, altitudeIsKnown: model.manualAltitudeIsKnown
+            ) { coordinate, altitudeIsKnown in
+                model.setManualLocation(coordinate, altitudeIsKnown: altitudeIsKnown)
             }
         }
     }
@@ -568,18 +593,9 @@ private struct MeasurementResultSheet: View {
     let onFinish: () -> Void
 
     @Environment(\.modelContext) private var modelContext
-    @Query private var savedSessions: [MeasurementSessionRecord]
     @AppStorage("unit.distanceMetric") private var metric = true
-    @State private var isPremium = true
     @State private var saving = false
     @State private var naming = false
-
-    /// Explicit: the `@Query` macro's private storage can make the memberwise init private.
-    init(model: MeasurementViewModel, result: SessionAnalyzer.Result, onFinish: @escaping () -> Void) {
-        self.model = model
-        self.result = result
-        self.onFinish = onFinish
-    }
 
     var body: some View {
         NavigationStack {
@@ -589,8 +605,6 @@ private struct MeasurementResultSheet: View {
                 onExclude: model.saved ? nil : { model.exclude(burstID: $0) }
             )
                 .safeAreaInset(edge: .bottom) { bottomBar }
-                // On the screen itself, so it reruns after returning from the purchase screen.
-                .task { isPremium = await PurchaseServices.shared.isPremium() }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("測定に戻る") { model.dismissResult() }
@@ -602,10 +616,6 @@ private struct MeasurementResultSheet: View {
         .alert("保存に失敗しました", isPresented: $model.saveError) {
             Button("OK", role: .cancel) {}
         }
-    }
-
-    private var willDropOldest: Bool {
-        !isPremium && !model.saved && savedSessions.count >= SessionStore.freeRetentionLimit
     }
 
     @ViewBuilder
@@ -623,12 +633,6 @@ private struct MeasurementResultSheet: View {
 
     private var saveBar: some View {
         VStack(spacing: 8) {
-            if willDropOldest {
-                Text("無料版の履歴は最新 \(SessionStore.freeRetentionLimit) 件までです。保存すると最も古い記録が消えます。")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
             if model.saved {
                 HStack {
                     Label("履歴に保存しました", systemImage: "checkmark.circle.fill")
@@ -645,6 +649,7 @@ private struct MeasurementResultSheet: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("finish-measurement")
             } else {
+                RetentionNotice()
                 Button {
                     saving = true
                     Task {

@@ -33,7 +33,9 @@ struct ResultView: View {
     private var estimate: BurstEstimate { selected.estimate }
     private var uncertainty: UncertaintyResult { selected.uncertainty }
     private var mapModel: BurstMapModel {
-        BurstMapModel.build(observer: result.observer, estimate: estimate, uncertainty: uncertainty)
+        var model = BurstMapModel.build(observer: result.observer, estimate: estimate, uncertainty: uncertainty)
+        model.add(result.launchSites, observer: result.observer)
+        return model
     }
 
     private var report: BurstReport {
@@ -41,36 +43,13 @@ struct ResultView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                BurstStory(
-                    bursts: result.bursts.map(\.summary), selected: selected.summary, metric: metric,
-                    allowsHaptics: allowsHaptics,
-                    onSelect: { id in withAnimation(.snappy) { selectedID = id } }
-                ) {
-                    if onExclude != nil, result.bursts.count > 1 {
-                        excludeButton
-                    }
-                }
-                BurstMapCard(model: mapModel)
-                    .id(selected.flashSeconds)
-                if report.confidenceCategory != .high {
-                    tipCard
-                }
-                numbersCard
-                if result.weatherLive {
-                    // Apple requires its attribution beside anything derived from WeatherKit.
-                    WeatherAttributionView().cardStyle()
-                }
-                if let recording {
-                    ShareLink(item: recording, preview: SharePreview(recording.fileName)) {
-                        Label("録画を書き出す", systemImage: "square.and.arrow.up")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .accessibilityIdentifier("result-export-recording")
+        ScrollViewReader { proxy in
+            scroll { id in
+                withAnimation(.snappy) {
+                    selectedID = id
+                    proxy.scrollTo(Self.storyID, anchor: .top)
                 }
             }
-            .padding()
         }
         .background(NightBackground())
         .safeAreaInset(edge: .top) {
@@ -99,6 +78,51 @@ struct ResultView: View {
         }
         .sensoryFeedback(.selection, trigger: selected.id) { _, _ in allowsHaptics }
         .task { isPremium = await PurchaseServices.shared.isPremium() }
+    }
+
+    private static let storyID = "story"
+
+    /// `onShow` selects a burst from further down and brings its figures into view.
+    private func scroll(onShow: @escaping (Int) -> Void) -> some View {
+        let launchSites = result.launchSites
+        return ScrollView {
+            VStack(spacing: 16) {
+                BurstStory(
+                    bursts: result.bursts.map(\.summary), selected: selected.summary, metric: metric,
+                    allowsHaptics: allowsHaptics,
+                    onSelect: { id in withAnimation(.snappy) { selectedID = id } }
+                ) {
+                    if onExclude != nil, result.bursts.count > 1 {
+                        excludeButton
+                    }
+                }
+                .id(Self.storyID)
+                if let statistics = ShowStatistics(result.bursts.map(\.summary)) {
+                    ShowSummaryCard(statistics: statistics, metric: metric, onSelect: onShow)
+                }
+                BurstMapCard(model: mapModel)
+                    .id(selected.flashSeconds)
+                if !launchSites.isEmpty {
+                    LaunchSiteCard(sites: launchSites, metric: metric)
+                }
+                if report.confidenceCategory != .high {
+                    tipCard
+                }
+                numbersCard
+                if result.weatherLive {
+                    // Apple requires its attribution beside anything derived from WeatherKit.
+                    WeatherAttributionView().cardStyle()
+                }
+                if let recording {
+                    ShareLink(item: recording, preview: SharePreview(recording.fileName)) {
+                        Label("録画を書き出す", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier("result-export-recording")
+                }
+            }
+            .padding()
+        }
     }
 
     // MARK: - Cards
@@ -187,7 +211,9 @@ struct ResultView: View {
             ValueRow("信頼度", "\(Int((report.confidence * 100).rounded()))%")
             ValueRow("水平距離", distance(estimate.horizontalDistance))
             ValueRow("仰角", String(format: "%.0f°", estimate.elevationDegrees))
-            footnote(Text(verbatim: Formatting.heightLine(estimate: estimate, metric: metric)))
+            footnote(Text(verbatim: Formatting.heightLine(
+                estimate: estimate, metric: metric, hasAltitude: selected.hasAltitude
+            )))
             if report.horizontalPrecision == .areaOnly {
                 footnote(Text("信頼度が低い / 範囲が広いため、鋭い点ではなく区域として表示しています。"))
             }
@@ -199,7 +225,7 @@ struct ResultView: View {
             CardTitle("推定打ち上げ区域")
             if let area = session.clusters.first {
                 ValueRow("区域の数", String(localized: "\(session.clusters.count) か所"))
-                ValueRow("最大の区域の半径（95%）", distance(area.confidenceRadiusMeters))
+                ValueRow("最大の区域の半径（95%）", distance(result.launchSites.first?.radiusMeters ?? area.confidenceRadiusMeters))
             } else {
                 footnote(Text("打ち上げ区域の推定には、同じ場所から上がる花火を何発か続けて測る必要があります。"))
             }

@@ -29,6 +29,8 @@ final class MeasurementSessionRecord {
     var burstsData: Data?
     /// The name the user gave the session, e.g. the festival. Optional for the same reason.
     var title: String?
+    /// The estimated launch sites as JSON. Optional for the same reason.
+    var launchSitesData: Data?
 
     // swiftlint:disable:next function_parameter_count
     init(
@@ -47,7 +49,8 @@ final class MeasurementSessionRecord {
         launchClusterCount: Int,
         largestClusterRadiusMeters: Double?,
         burstsData: Data? = nil,
-        title: String? = nil
+        title: String? = nil,
+        launchSitesData: Data? = nil
     ) {
         self.id = id
         self.startedAt = startedAt
@@ -65,6 +68,7 @@ final class MeasurementSessionRecord {
         self.largestClusterRadiusMeters = largestClusterRadiusMeters
         self.burstsData = burstsData
         self.title = title
+        self.launchSitesData = launchSitesData
     }
 }
 
@@ -76,6 +80,12 @@ extension MeasurementSessionRecord {
         return (try? JSONDecoder().decode([BurstSummary].self, from: burstsData)) ?? []
     }
 
+    /// Where the fireworks went up from; empty for records saved by versions that didn't keep it.
+    var launchSites: [LaunchSite] {
+        guard let launchSitesData else { return [] }
+        return (try? JSONDecoder().decode([LaunchSite].self, from: launchSitesData)) ?? []
+    }
+
     /// Sets the name; blank input removes it.
     func rename(to name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -84,6 +94,7 @@ extension MeasurementSessionRecord {
 
     /// Builds a persistable summary from an aggregated session and its metadata. Keeps
     /// persistence decoupled from the pure core (`SessionSummary` stays framework-free).
+    /// `hasAltitude` is false when the user's height above the sea is unknown, and so the burst's.
     static func from(
         summary: SessionSummary,
         observer: GeodeticCoordinate,
@@ -91,7 +102,9 @@ extension MeasurementSessionRecord {
         endedAt: Date,
         deviceModel: String,
         appVersion: String,
-        bursts: [BurstSummary] = []
+        bursts: [BurstSummary] = [],
+        launchSites: [LaunchSite] = [],
+        hasAltitude: Bool = true
     ) -> MeasurementSessionRecord {
         MeasurementSessionRecord(
             startedAt: startedAt,
@@ -104,10 +117,11 @@ extension MeasurementSessionRecord {
             burstCount: summary.burstCount,
             usedBurstCount: summary.usedBurstCount,
             representativeDistanceMeters: summary.representativeDistance,
-            representativeAltitudeMeters: summary.representativeAltitude,
+            representativeAltitudeMeters: hasAltitude ? summary.representativeAltitude : nil,
             launchClusterCount: summary.clusters.count,
-            largestClusterRadiusMeters: summary.clusters.first?.confidenceRadiusMeters,
-            burstsData: bursts.isEmpty ? nil : try? JSONEncoder().encode(bursts)
+            largestClusterRadiusMeters: launchSites.first?.radiusMeters ?? summary.clusters.first?.confidenceRadiusMeters,
+            burstsData: bursts.isEmpty ? nil : try? JSONEncoder().encode(bursts),
+            launchSitesData: launchSites.isEmpty ? nil : try? JSONEncoder().encode(launchSites)
         )
     }
 }

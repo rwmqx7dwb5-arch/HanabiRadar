@@ -46,6 +46,19 @@ public struct SynchronizedTimeline: Sendable {
         nearest(in: location, at: time)
     }
 
+    /// Where the user stood at `time`. The nearest fix is not the best one: the first fixes of a
+    /// session can be hundreds of meters off, while spectators hardly move. So a sharper fix from
+    /// within two minutes wins, at a price of half a meter per second between them.
+    public func observerFix(at time: CaptureTimestamp) -> Timed<LocationSample>? {
+        func cost(_ fix: Timed<LocationSample>) -> Double {
+            fix.value.horizontalAccuracy + abs(fix.time.seconds - time.seconds) / 2 + (fix.value.hasAltitude ? 0 : 20)
+        }
+        let usable = location.orderedItems.filter { $0.value.horizontalAccuracy >= 0 }
+        let near = usable.filter { abs($0.time.seconds - time.seconds) <= 120 }
+        if let best = near.min(by: { cost($0) < cost($1) }) { return best }
+        return usable.min { abs($0.time.seconds - time.seconds) < abs($1.time.seconds - time.seconds) }
+    }
+
     /// Nearest heading reading to `time`, with the absolute time lag in seconds.
     public func nearestHeading(at time: CaptureTimestamp) -> (sample: HeadingSample, lagSeconds: Double)? {
         nearest(in: heading, at: time)

@@ -26,9 +26,11 @@ public struct EchoDetector: Sendable {
         var result = transients.sorted { $0.peakTime.seconds < $1.peakTime.seconds }
         for i in result.indices {
             var echoProbability = 0.0
-            for j in 0..<i {
+            // Backwards in time, only as far as an echo can lie behind: a show has thousands of bangs.
+            for j in stride(from: i - 1, through: 0, by: -1) {
                 let delay = result[i].peakTime.seconds - result[j].peakTime.seconds
-                guard delay >= config.minDelay, delay <= config.maxDelay else { continue }
+                guard delay <= config.maxDelay else { break }
+                guard delay >= config.minDelay else { continue }
                 guard result[i].peakEnergy <= result[j].peakEnergy * config.quieterRatio else { continue }
                 let quietness = clamp01(1.0 - result[i].peakEnergy / Swift.max(result[j].peakEnergy, 1e-9))
                 let recency = clamp01(1.0 - delay / config.maxDelay)

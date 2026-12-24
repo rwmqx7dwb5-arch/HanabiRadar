@@ -25,6 +25,8 @@ struct BurstSummary: Codable, Equatable, Identifiable {
     var radius95Meters: Double?
     /// How wide the firework opened. A rough figure; nil when it couldn't be measured.
     var bloomMeters: Double?
+    /// Seconds since the first burst of the session. Missing in sessions saved by earlier versions.
+    var elapsedSeconds: Double?
 
     /// The delay, or what it must have been for this distance.
     var soundDelay: Double { delaySeconds ?? distanceMeters / LiveMeasurements.soundSpeed }
@@ -84,16 +86,12 @@ struct BurstStrip: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(bursts) { burst in
-                        Button {
-                            onSelect(burst.id)
-                        } label: {
-                            chip(burst)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(burst.id == selectedID ? .isSelected : [])
-                        .accessibilityIdentifier("burst-row-\(burst.id)")
+                Group {
+                    // A long show has hundreds, of which a few are in view.
+                    if bursts.count > 30 {
+                        LazyHStack(spacing: 8) { chips }
+                    } else {
+                        HStack(spacing: 8) { chips }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -101,6 +99,19 @@ struct BurstStrip: View {
             .scrollIndicators(.hidden)
             .onAppear { proxy.scrollTo(selectedID, anchor: .center) }
             .onChange(of: selectedID) { _, id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
+        }
+    }
+
+    private var chips: some View {
+        ForEach(bursts) { burst in
+            Button {
+                onSelect(burst.id)
+            } label: {
+                chip(burst)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(burst.id == selectedID ? .isSelected : [])
+            .accessibilityIdentifier("burst-row-\(burst.id)")
         }
     }
 

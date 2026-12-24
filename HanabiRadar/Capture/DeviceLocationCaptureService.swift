@@ -11,6 +11,12 @@ final class DeviceLocationCaptureService: NSObject, LocationCaptureService, CLLo
 
     private let manager = CLLocationManager()
     private var normalizer = TimelineNormalizer()
+    private var lastHeading: (date: Date, accuracy: Double)?
+
+    /// Reported when the compass is disturbed: the direction could be anything.
+    private static let unknownHeadingAccuracy = 180.0
+    /// The first fix is often one remembered from somewhere else.
+    private static let maxFixAgeSeconds = 60.0
 
     override init() {
         super.init()
@@ -34,7 +40,8 @@ final class DeviceLocationCaptureService: NSObject, LocationCaptureService, CLLo
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let location = locations.last else { return }
+        guard let location = locations.last, location.horizontalAccuracy >= 0,
+              abs(location.timestamp.timeIntervalSinceNow) <= Self.maxFixAgeSeconds else { return }
         let coordinate = GeodeticCoordinate(
             latitude: location.coordinate.latitude,
             longitude: location.coordinate.longitude,
@@ -52,11 +59,13 @@ final class DeviceLocationCaptureService: NSObject, LocationCaptureService, CLLo
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
-        guard newHeading.headingAccuracy >= 0 else { return }
-        let sample = HeadingSample(
-            trueHeadingDegrees: newHeading.trueHeading,
-            accuracyDegrees: newHeading.headingAccuracy
-        )
+        let accuracy = newHeading.headingAccuracy >= 0 ? newHeading.headingAccuracy : Self.unknownHeadingAccuracy
+        // Only the accuracy is used, the direction comes from Core Motion. Once a second is plenty,
+        // and makes the history last for a whole show.
+        if let last = lastHeading, last.accuracy == accuracy,
+           newHeading.timestamp.timeIntervalSince(last.date) < 1 { return }
+        lastHeading = (newHeading.timestamp, accuracy)
+        let sample = HeadingSample(trueHeadingDegrees: newHeading.trueHeading, accuracyDegrees: accuracy)
         let time = normalizer.normalize(sourceSeconds: newHeading.timestamp.timeIntervalSinceReferenceDate)
         DispatchQueue.main.async {
             self.sink?.ingest(heading: Timed(time: time, value: sample))

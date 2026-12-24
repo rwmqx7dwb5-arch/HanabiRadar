@@ -1,4 +1,5 @@
 import Foundation
+import HanabiCore
 
 /// Serializes saved sessions to CSV / JSON / GeoJSON (§18, premium export). Pure and
 /// deterministic (fixed field order, UTC ISO-8601 dates, sorted JSON keys), so the output
@@ -11,7 +12,7 @@ enum SessionExporter {
         "id", "startedAt", "endedAt", "latitude", "longitude",
         "burstCount", "usedBurstCount", "representativeDistanceMeters",
         "representativeAltitudeMeters", "launchClusterCount",
-        "largestClusterRadiusMeters", "calculationVersion"
+        "largestClusterRadiusMeters", "calculationVersion", "title"
     ]
 
     static func csv(_ records: [MeasurementSessionRecord]) -> String {
@@ -29,7 +30,8 @@ enum SessionExporter {
                 optNumber(record.representativeAltitudeMeters),
                 String(record.launchClusterCount),
                 optNumber(record.largestClusterRadiusMeters),
-                record.calculationVersion
+                record.calculationVersion,
+                record.title ?? ""
             ]
             lines.append(fields.map(csvEscape).joined(separator: ","))
         }
@@ -42,14 +44,27 @@ enum SessionExporter {
         try encode(records.map(SessionDTO.init(record:)))
     }
 
+    /// One point per session (where the user stood), followed by its bursts and launch sites.
     static func geoJSON(_ records: [MeasurementSessionRecord]) throws -> String {
-        let features = records.map { record in
+        try encode(GeoFeatureCollection(features: records.flatMap(features)))
+    }
+
+    private static func features(of record: MeasurementSessionRecord) -> [GeoFeature] {
+        let observer = GeodeticCoordinate(latitude: record.latitude, longitude: record.longitude)
+        let sessionID = record.id.uuidString
+        let session = GeoFeature(at: observer, .session(SessionDTO(record: record)))
+        let bursts = record.bursts.map { burst in
             GeoFeature(
-                geometry: .init(coordinates: [record.longitude, record.latitude]),   // GeoJSON = [lon, lat]
-                properties: SessionDTO(record: record)
+                at: Geodesy.point(
+                    from: observer, azimuthDegrees: burst.azimuthDegrees, distanceMeters: burst.horizontalMeters
+                ),
+                .burst(burst, sessionID: sessionID)
             )
         }
-        return try encode(GeoFeatureCollection(features: features))
+        let sites = record.launchSites.map { site in
+            GeoFeature(at: site.coordinate(from: observer), .launchSite(site, sessionID: sessionID))
+        }
+        return [session] + bursts + sites
     }
 
     // MARK: - Helpers
@@ -63,7 +78,7 @@ enum SessionExporter {
     }
 
     private static func csvEscape(_ field: String) -> String {
-        guard field.contains(",") || field.contains("\"") || field.contains("\n") else { return field }
+        guard field.contains(",") || field.contains("\"") || field.contains("\n") || field.contains("\r") else { return field }
         return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
@@ -91,6 +106,9 @@ private struct SessionDTO: Encodable {
     let calculationVersion: String
     /// Every firework of the session; empty for sessions saved before they were kept.
     let bursts: [BurstSummary]
+    /// The name the user gave the session.
+    let title: String?
+    let launchSites: [LaunchSite]
 
     init(record: MeasurementSessionRecord) {
         let iso = ISO8601DateFormatter()
@@ -107,6 +125,8 @@ private struct SessionDTO: Encodable {
         self.largestClusterRadiusMeters = record.largestClusterRadiusMeters
         self.calculationVersion = record.calculationVersion
         self.bursts = record.bursts
+        self.title = record.title
+        self.launchSites = record.launchSites
     }
 }
 
@@ -118,7 +138,38 @@ private struct GeoFeatureCollection: Encodable {
 private struct GeoFeature: Encodable {
     let type = "Feature"
     let geometry: GeoPoint
-    let properties: SessionDTO
+    let properties: GeoProperties
+
+    init(at place: GeodeticCoordinate, _ properties: GeoProperties) {
+        geometry = GeoPoint(coordinates: [place.longitude, place.latitude])   // GeoJSON = [lon, lat]
+        self.properties = properties
+    }
+}
+
+/// The figures of what a point stands for, with `kind` to tell the points apart.
+private enum GeoProperties: Encodable {
+    case session(SessionDTO)
+    case burst(BurstSummary, sessionID: String)
+    case launchSite(LaunchSite, sessionID: String)
+
+    private enum CodingKeys: String, CodingKey { case kind, sessionID }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .session(let session):
+            try session.encode(to: encoder)
+            try container.encode("session", forKey: .kind)
+        case .burst(let burst, let sessionID):
+            try burst.encode(to: encoder)
+            try container.encode("burst", forKey: .kind)
+            try container.encode(sessionID, forKey: .sessionID)
+        case .launchSite(let site, let sessionID):
+            try site.encode(to: encoder)
+            try container.encode("launchSite", forKey: .kind)
+            try container.encode(sessionID, forKey: .sessionID)
+        }
+    }
 }
 
 private struct GeoPoint: Encodable {

@@ -73,7 +73,9 @@ public final class AudioFeatureExtractor {
         let n = config.windowSize
         guard n >= 2 else { return frames }
         let hop = config.hopSize
-        let base = referenceTime?.seconds ?? startTime.seconds
+        // A window is stamped with its middle: that is where the Hann window listens. Stamped with
+        // its start, every bang would seem to come about 10 ms early.
+        let base = (referenceTime?.seconds ?? startTime.seconds) + Double(n) / 2 / config.sampleRate
         while pending.count >= n {
             let window = Array(pending[0..<n])
             let time = CaptureTimestamp(seconds: base + Double(nextWindowStart) / config.sampleRate)

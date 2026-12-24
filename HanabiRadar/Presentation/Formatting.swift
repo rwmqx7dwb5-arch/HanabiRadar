@@ -83,8 +83,17 @@ enum Formatting {
 
     /// An honest height line distinguishing MSL / relative / above-ground (commissioning §13).
     /// Only claims a height above ground when the estimate actually resolved one.
-    static func heightLine(estimate: BurstEstimate, metric: Bool, language: Language = .current) -> String {
+    /// `hasAltitude` is false when the user's own height above the sea is unknown.
+    static func heightLine(
+        estimate: BurstEstimate, metric: Bool, hasAltitude: Bool = true, language: Language = .current
+    ) -> String {
         let ja = language == .ja
+        guard hasAltitude else {
+            let height = distance(meters: estimate.relativeHeight, metric: metric)
+            return ja
+                ? "観測点から約 \(height)（観測地点の標高が不明のため、海抜と地上高は表示しません）"
+                : "≈\(height) above you (your altitude is unknown, so no height above sea level or ground)"
+        }
         let altitude = distance(meters: estimate.burst.altitude, metric: metric)
         let msl = ja ? "海抜約 \(altitude)" : "≈\(altitude) above sea level"
         if let agl = estimate.heightAboveGround {

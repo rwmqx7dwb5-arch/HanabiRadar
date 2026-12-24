@@ -9,7 +9,8 @@ import HanabiCore
 /// the estimator can still produce absolute positions — with a manual-grade accuracy so the
 /// error bars stay honest.
 struct ManualLocationView: View {
-    var onConfirm: (GeodeticCoordinate) -> Void
+    /// The place, and whether the user said how high it is.
+    var onConfirm: (GeodeticCoordinate, _ altitudeIsKnown: Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var cameraPosition: MapCameraPosition
@@ -17,11 +18,14 @@ struct ManualLocationView: View {
     @State private var altitudeText: String
 
     /// Reopens on the previously chosen point; the first time it starts at Tokyo Station.
-    init(initialObserver: GeodeticCoordinate? = nil, onConfirm: @escaping (GeodeticCoordinate) -> Void) {
+    init(
+        initialObserver: GeodeticCoordinate? = nil, altitudeIsKnown: Bool = false,
+        onConfirm: @escaping (GeodeticCoordinate, _ altitudeIsKnown: Bool) -> Void
+    ) {
         let start = initialObserver ?? GeodeticCoordinate(latitude: 35.681, longitude: 139.767)
         let initialCoordinate = CLLocationCoordinate2D(latitude: start.latitude, longitude: start.longitude)
         self.onConfirm = onConfirm
-        _altitudeText = State(initialValue: String(format: "%.0f", start.altitude))
+        _altitudeText = State(initialValue: altitudeIsKnown ? String(format: "%.0f", start.altitude) : "")
         let region = MKCoordinateRegion(
             center: initialCoordinate,
             span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
@@ -57,10 +61,14 @@ struct ManualLocationView: View {
         }
     }
 
-    /// The typed altitude, or nil when it isn't a number (an empty field counts as sea level).
+    /// Nobody has to know how high they stand. Only the height above the sea is lost without it.
+    private var hasAltitude: Bool { !altitudeText.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// The typed altitude, or nil when it isn't a number; 0 stands in for an empty field.
     private var altitude: Double? {
-        let text = altitudeText.trimmingCharacters(in: .whitespaces)
-        return text.isEmpty ? 0 : Double(text)
+        guard hasAltitude else { return 0 }
+        let value = Double(altitudeText.trimmingCharacters(in: .whitespaces))
+        return value.flatMap { $0.isFinite ? $0 : nil }
     }
 
     private var controls: some View {
@@ -73,7 +81,7 @@ struct ManualLocationView: View {
                 .font(.footnote.monospaced())
             HStack {
                 Text("標高 (m)")
-                TextField("0", text: $altitudeText)
+                TextField("任意", text: $altitudeText)
                     .keyboardType(.numbersAndPunctuation)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 90)
@@ -90,7 +98,7 @@ struct ManualLocationView: View {
                     latitude: centerCoordinate.latitude,
                     longitude: centerCoordinate.longitude,
                     altitude: altitude
-                ))
+                ), hasAltitude)
                 dismiss()
             }
             .buttonStyle(PrimaryButtonStyle())

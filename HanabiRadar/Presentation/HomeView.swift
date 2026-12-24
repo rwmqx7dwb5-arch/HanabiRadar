@@ -10,7 +10,9 @@ struct HomeView: View {
     @Query(sort: \MeasurementSessionRecord.startedAt, order: .reverse)
     private var sessions: [MeasurementSessionRecord]
     @AppStorage("unit.distanceMetric") private var metric = true
+    @ObservedObject private var leftover = LeftoverMeasurement.shared
     @State private var showingGuide = false
+    @State private var openedDraft: MeasurementDraft?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Explicit: the `@Query` macro's private storage can make the memberwise init private.
@@ -26,9 +28,12 @@ struct HomeView: View {
                     title
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 8)
+                    leftoverCard
                     latestSession(latest)
                         .padding(.bottom, 8)
                 } else {
+                    leftoverCard
+                        .padding(.top, 8)
                     welcome
                         .padding(.bottom, 14)
                 }
@@ -36,12 +41,23 @@ struct HomeView: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 16)
+            .sheet(item: $openedDraft) { draft in
+                RecoveredSessionView(draft: draft) { leftover.discard() }
+            }
         }
         .safeAreaInset(edge: .bottom) { measureBar }
         .background(NightBackground())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showingGuide) {
             GuideView { showingGuide = false }
+        }
+    }
+
+    /// First of all, because it is easily lost.
+    @ViewBuilder
+    private var leftoverCard: some View {
+        if let draft = leftover.draft {
+            LeftoverCard(draft: draft, onOpen: { openedDraft = draft }, onDiscard: { leftover.discard() })
         }
     }
 

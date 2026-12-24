@@ -11,6 +11,10 @@ public struct DetectedSighting: Sendable {
     public var flashSeconds: Double
     /// The angle (radians) the open firework filled, if it was measured.
     public var bloomAngle: Double?
+    /// The location fix used as the observer, with the accuracy it was reported with.
+    public var location: LocationSample?
+    /// How far off (degrees) the compass said it might be at the flash; nil when it said nothing.
+    public var headingAccuracyDegrees: Double?
 
     public init(
         sighting: BurstSolver.Sighting,
@@ -19,7 +23,9 @@ public struct DetectedSighting: Sendable {
         audioConfidence: Double,
         echoProbability: Double,
         flashSeconds: Double,
-        bloomAngle: Double? = nil
+        bloomAngle: Double? = nil,
+        location: LocationSample? = nil,
+        headingAccuracyDegrees: Double? = nil
     ) {
         self.sighting = sighting
         self.pairingConfidence = pairingConfidence
@@ -28,12 +34,14 @@ public struct DetectedSighting: Sendable {
         self.echoProbability = echoProbability
         self.flashSeconds = flashSeconds
         self.bloomAngle = bloomAngle
+        self.location = location
+        self.headingAccuracyDegrees = headingAccuracyDegrees
     }
 }
 
 /// Ties detection to estimation: runs the flash/audio/echo detectors and the pairing
 /// engine over feature streams, then, at each flash onset, reads the interpolated
-/// attitude (device->ENU) and nearest observer location from the timeline and builds a
+/// attitude (device->ENU) and best observer location from the timeline and builds a
 /// `BurstSolver.Sighting`. The app passes each sighting to `BurstSolver.solve`.
 ///
 /// The timeline's stored attitude is the resolved device->ENU rotation; converting Core
@@ -91,7 +99,7 @@ public struct BurstPipeline: Sendable {
         for burst in bursts {
             let pairing = burst.best
             guard let deviceToENU = timeline.interpolatedAttitude(at: pairing.flash.onsetTime),
-                  let observer = timeline.nearestLocation(at: pairing.flash.onsetTime)?.sample else {
+                  let observer = timeline.observerFix(at: pairing.flash.onsetTime)?.value else {
                 continue
             }
             let imagePoint = ImagePoint(
@@ -113,7 +121,9 @@ public struct BurstPipeline: Sendable {
                 audioConfidence: pairing.audio.transientConfidence,
                 echoProbability: pairing.audio.echoProbability,
                 flashSeconds: pairing.flash.onsetTime.seconds,
-                bloomAngle: pairing.flash.bloomAngle
+                bloomAngle: pairing.flash.bloomAngle,
+                location: observer,
+                headingAccuracyDegrees: timeline.nearestHeading(at: pairing.flash.onsetTime)?.sample.accuracyDegrees
             ))
         }
         return sightings

@@ -90,6 +90,12 @@ final class MeasurementFlowUITests: XCTestCase {
         XCTAssertTrue(app.byID("session-detail").waitForExistence(timeout: 10))
         XCTAssertTrue(app.navigationBars["Sumida River"].exists, "the session carries its name")
         snapshot("16-session-detail")
+        // The swipe starts on the scene, which turns sideways but must not hold the page.
+        let headline = app.byID("result-view")
+        let before = headline.frame.minY
+        app.swipeUp()
+        XCTAssertLessThan(headline.frame.minY, before - 100, "the page scrolls")
+        snapshot("16-session-detail-summary")
         app.swipeUp()
         snapshot("16-session-detail-map")
         app.goBack()
@@ -103,7 +109,7 @@ final class MeasurementFlowUITests: XCTestCase {
     }
 
     func testWrongDetectionsAreUndoneAndASavedSessionCanBeDeleted() {
-        let app = launch(["-demo-capture"])
+        let app = launch(["-demo-capture", "-stray-light"])
         XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 30))
         app.byID("go-measurement").tap()
 
@@ -116,7 +122,7 @@ final class MeasurementFlowUITests: XCTestCase {
         // The other two are measured; nothing goes off after them, so there is time to tap.
         let analyze = app.byID("analyze-button")
         let two = NSPredicate(format: "exists == true AND label CONTAINS '2'")
-        wait(for: [expectation(for: two, evaluatedWith: analyze)], timeout: 40)
+        wait(for: [expectation(for: two, evaluatedWith: analyze)], timeout: 60)
         XCTAssertTrue(app.byID("exclude-newest").waitForExistence(timeout: 5))
         snapshot("18-measure-correction")
         app.byID("exclude-newest").tap()
@@ -144,6 +150,28 @@ final class MeasurementFlowUITests: XCTestCase {
         app.buttons["削除"].firstMatch.tap()
         XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 10))
         XCTAssertTrue(app.byID("latest-session").waitForNonExistence(timeout: 10))
+    }
+
+    func testAnUnsavedMeasurementIsOfferedAgain() {
+        let app = launch(["-seed-leftover"])
+        XCTAssertTrue(app.byID("open-leftover").waitForExistence(timeout: 30), "it is offered on the home screen")
+        snapshot("50-leftover-home")
+        app.byID("open-leftover").tap()
+        XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
+        snapshot("51-leftover-result")
+        app.byID("save-leftover").tap()
+        XCTAssertTrue(app.byID("latest-session").waitForExistence(timeout: 15), "it is in the history now")
+        XCTAssertFalse(app.byID("open-leftover").exists)
+    }
+
+    func testAnUnsavedMeasurementCanBeDiscarded() {
+        let app = launch(["-seed-leftover"])
+        XCTAssertTrue(app.byID("discard-leftover").waitForExistence(timeout: 30))
+        app.byID("discard-leftover").tap()
+        XCTAssertTrue(app.staticTexts["この操作は取り消せません。"].waitForExistence(timeout: 5), "discarding asks first")
+        app.buttons.matching(NSPredicate(format: "label == '破棄' AND identifier != 'discard-leftover'")).firstMatch.tap()
+        XCTAssertTrue(app.byID("discard-leftover").waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.byID("latest-session").exists)
     }
 
     func testPracticeNeedsNoFireworksAndSavesNothing() {
@@ -200,13 +228,23 @@ final class MeasurementFlowUITests: XCTestCase {
         app.buttons["横から"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
         snapshot("02-sample-side")
+        app.swipeUp()
+        snapshot("02-sample-summary")
         _ = app.scrollTo("result-map-link")
         snapshot("02-sample-facts")
+        XCTAssertTrue(app.byID("show-summary").exists)
+        XCTAssertTrue(app.byID("launch-site").exists)
         app.scrollTo("result-numbers").tap()
         app.swipeUp()
         snapshot("03-sample-middle")
         app.swipeUp()
         snapshot("04-sample-bottom")
+        // A record further down leads back to its burst.
+        let record = app.byID("show-summary").buttons.firstMatch
+        record.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.byID("result-view").isHittable, "its figures come into view")
+        snapshot("04-sample-record")
         app.goBack()
         app.openTab(.history)
         XCTAssertTrue(app.byID("history-measure").waitForExistence(timeout: 10), "an empty history leads on")

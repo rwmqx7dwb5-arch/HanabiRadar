@@ -25,9 +25,19 @@ enum AppLaunch {
         useMockSensors && CommandLine.arguments.contains("-demo-capture")
     }
 
+    /// UI-test hook: the scripted show begins with a light that isn't a firework.
+    static var strayLight: Bool {
+        demoCapture && CommandLine.arguments.contains("-stray-light")
+    }
+
     /// UI-test hook: opens on the first-launch guide, which UI tests otherwise skip.
     static var forceOnboarding: Bool {
         isUITest && CommandLine.arguments.contains("-force-onboarding")
+    }
+
+    /// UI-test hook: starts as if the app had been closed in the middle of a measurement.
+    static var seedLeftover: Bool {
+        isUITest && CommandLine.arguments.contains("-seed-leftover")
     }
 
     /// UI-test hook: forces a microphone denial so the degraded-mode permission banner
