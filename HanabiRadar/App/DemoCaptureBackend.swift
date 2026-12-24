@@ -8,7 +8,11 @@ import HanabiCapture
 final class DemoCaptureBackend: UnifiedCaptureBackend, @unchecked Sendable {
     /// Flash time, delay until its bang (both in seconds), where in the picture it opens, and how
     /// wide (as a fraction of the picture's width).
-    static let show: [(flash: Double, delay: Double, at: NormalizedPoint, width: Double)] = [
+    static let show: [(flash: Double, delay: Double, at: NormalizedPoint, width: Double)] = AppLaunch.strayLight ? [
+        (3, .infinity, NormalizedPoint(x: 0.5, y: 0.5), 0.21),       // not a firework: no bang ever comes
+        (20, 3.35, NormalizedPoint(x: 0.44, y: 0.36), 0.24),
+        (25, 3.1, NormalizedPoint(x: 0.47, y: 0.62), 0.13),
+    ] : [
         (3, 3.2, NormalizedPoint(x: 0.5, y: 0.5), 0.21),
         (8, 3.35, NormalizedPoint(x: 0.44, y: 0.36), 0.24),
         (13, 3.1, NormalizedPoint(x: 0.47, y: 0.62), 0.13),

@@ -109,7 +109,7 @@ final class MeasurementFlowUITests: XCTestCase {
     }
 
     func testWrongDetectionsAreUndoneAndASavedSessionCanBeDeleted() {
-        let app = launch(["-demo-capture"])
+        let app = launch(["-demo-capture", "-stray-light"])
         XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 30))
         app.byID("go-measurement").tap()
 
@@ -122,7 +122,7 @@ final class MeasurementFlowUITests: XCTestCase {
         // The other two are measured; nothing goes off after them, so there is time to tap.
         let analyze = app.byID("analyze-button")
         let two = NSPredicate(format: "exists == true AND label CONTAINS '2'")
-        wait(for: [expectation(for: two, evaluatedWith: analyze)], timeout: 40)
+        wait(for: [expectation(for: two, evaluatedWith: analyze)], timeout: 60)
         XCTAssertTrue(app.byID("exclude-newest").waitForExistence(timeout: 5))
         snapshot("18-measure-correction")
         app.byID("exclude-newest").tap()
