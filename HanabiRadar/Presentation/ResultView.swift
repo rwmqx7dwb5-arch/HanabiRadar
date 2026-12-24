@@ -24,6 +24,7 @@ struct ResultView: View {
     var allowsHaptics = false
 
     @State private var selectedID: Int?
+    @State private var section = ResultSection.burst
     @State private var showsNumbers = false
     @State private var confirmingExclusion = false
     @AppStorage("unit.temperatureFahrenheit") private var fahrenheit = false
@@ -49,11 +50,13 @@ struct ResultView: View {
             scroll { id in
                 withAnimation(.snappy) {
                     selectedID = id
+                    section = .burst
                     proxy.scrollTo(Self.storyID, anchor: .top)
                 }
             }
         }
         .background(NightBackground())
+        .opaqueTopEdge()
         .focusedScreen()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -73,8 +76,7 @@ struct ResultView: View {
 
     /// `onShow` selects a burst from further down and brings its figures into view.
     private func scroll(onShow: @escaping (Int) -> Void) -> some View {
-        let launchSites = result.launchSites
-        return ScrollView {
+        ScrollView {
             VStack(spacing: 16) {
                 if let sampleNotice {
                     Text(sampleNotice)
@@ -95,18 +97,7 @@ struct ResultView: View {
                     }
                 }
                 .id(Self.storyID)
-                if let statistics = ShowStatistics(result.bursts.map(\.summary)) {
-                    ShowSummaryCard(statistics: statistics, metric: metric, onSelect: onShow)
-                }
-                BurstMapCard(model: mapModel)
-                    .id(selected.flashSeconds)
-                if !launchSites.isEmpty {
-                    LaunchSiteCard(sites: launchSites, metric: metric)
-                }
-                if report.confidenceCategory != .high {
-                    tipCard
-                }
-                numbersCard
+                sections(onShow: onShow)
                 if result.weatherLive {
                     // Apple requires its attribution beside anything derived from WeatherKit.
                     WeatherAttributionView().cardStyle()
@@ -120,6 +111,36 @@ struct ResultView: View {
                 }
             }
             .padding()
+        }
+        .sensoryFeedback(.selection, trigger: section) { _, _ in allowsHaptics }
+    }
+
+    /// What is below the scene, one section at a time.
+    @ViewBuilder
+    private func sections(onShow: @escaping (Int) -> Void) -> some View {
+        let statistics = ShowStatistics(result.bursts.map(\.summary))
+        let launchSites = result.launchSites
+        // A single burst adds up to nothing, so there is no section for the whole.
+        let available = ResultSection.allCases.filter { $0 != .show || statistics != nil }
+        let shown = available.contains(section) ? section : .burst
+        SectionSwitcher(sections: available, selection: shown) { section = $0 }
+        switch shown {
+        case .burst:
+            BurstFacts(summary: selected.summary, metric: metric)
+            if report.confidenceCategory != .high {
+                tipCard
+            }
+            numbersCard
+        case .show:
+            if let statistics {
+                ShowSummaryCard(statistics: statistics, metric: metric, onSelect: onShow)
+            }
+        case .map:
+            BurstMapCard(model: mapModel)
+                .id(selected.flashSeconds)
+            if !launchSites.isEmpty {
+                LaunchSiteCard(sites: launchSites, metric: metric)
+            }
         }
     }
 

@@ -23,13 +23,18 @@ extension XCUIApplication {
         descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    /// Finds an element that may be below the fold: list rows don't exist until scrolled near.
+    /// Finds an element that may be off screen: list rows don't exist until scrolled near.
     func scrollTo(_ identifier: String, maxSwipes: Int = 6) -> XCUIElement {
         let target = byID(identifier)
         _ = target.waitForExistence(timeout: 5)
         var swipes = 0
         while swipes < maxSwipes && !(target.exists && target.isHittable) {
-            swipeUp()
+            // Back up for something already scrolled past, else further down.
+            if target.exists && target.frame.maxY < windows.firstMatch.frame.midY {
+                swipeDown()
+            } else {
+                swipeUp()
+            }
             swipes += 1
         }
         return target
