@@ -1,3 +1,4 @@
+import Foundation
 import HanabiCore
 
 /// Aggregates time-ordered sensor histories on the common capture axis and answers
@@ -31,6 +32,13 @@ public struct SynchronizedTimeline: Sendable {
     /// Slerp-interpolated attitude at `time`.
     public func interpolatedAttitude(at time: CaptureTimestamp) -> Quaternion? {
         AttitudeInterpolator.attitude(at: time, in: attitude)
+    }
+
+    /// How far (degrees) the phone turned between two moments, or nil without any attitude.
+    public func turnDegrees(from start: CaptureTimestamp, to end: CaptureTimestamp) -> Double? {
+        guard let a = interpolatedAttitude(at: start), let b = interpolatedAttitude(at: end) else { return nil }
+        let overlap = abs(a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z)
+        return 2 * acos(Swift.min(overlap, 1)) * 180 / .pi
     }
 
     /// Nearest location fix to `time`, with the absolute time lag in seconds.

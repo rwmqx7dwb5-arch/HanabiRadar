@@ -142,6 +142,15 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(Formatting.heightComparison(meters: 640, language: .en), "About as high as Tokyo Skytree")
     }
 
+    func testShellNamesFollowTheUsualSizes() {
+        XCTAssertNil(Formatting.shellName(bloomMeters: 5, language: .ja))
+        XCTAssertEqual(Formatting.shellName(bloomMeters: 60, language: .ja), "3号玉以下")
+        XCTAssertEqual(Formatting.shellName(bloomMeters: 170, language: .ja), "5号玉くらい")
+        XCTAssertEqual(Formatting.shellName(bloomMeters: 280, language: .ja), "8〜10号玉（尺玉）くらい")
+        XCTAssertEqual(Formatting.shellName(bloomMeters: 320, language: .en), "about a 10–12-inch shell")
+        XCTAssertNil(Formatting.shellName(bloomMeters: 2000, language: .ja), "no firework is that wide")
+    }
+
     func testWalkingTime() {
         XCTAssertEqual(Formatting.walkingMinutes(meters: 1200), 15)
         XCTAssertEqual(Formatting.walkingMinutes(meters: 0), 1)

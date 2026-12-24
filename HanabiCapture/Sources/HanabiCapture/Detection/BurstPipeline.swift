@@ -9,6 +9,8 @@ public struct DetectedSighting: Sendable {
     public var echoProbability: Double
     /// Onset of the flash on the capture clock; identifies the burst within its session.
     public var flashSeconds: Double
+    /// The angle (radians) the open firework filled, if it was measured.
+    public var bloomAngle: Double?
 
     public init(
         sighting: BurstSolver.Sighting,
@@ -16,7 +18,8 @@ public struct DetectedSighting: Sendable {
         flashConfidence: Double,
         audioConfidence: Double,
         echoProbability: Double,
-        flashSeconds: Double
+        flashSeconds: Double,
+        bloomAngle: Double? = nil
     ) {
         self.sighting = sighting
         self.pairingConfidence = pairingConfidence
@@ -24,6 +27,7 @@ public struct DetectedSighting: Sendable {
         self.audioConfidence = audioConfidence
         self.echoProbability = echoProbability
         self.flashSeconds = flashSeconds
+        self.bloomAngle = bloomAngle
     }
 }
 
@@ -108,7 +112,8 @@ public struct BurstPipeline: Sendable {
                 flashConfidence: pairing.flash.visualConfidence,
                 audioConfidence: pairing.audio.transientConfidence,
                 echoProbability: pairing.audio.echoProbability,
-                flashSeconds: pairing.flash.onsetTime.seconds
+                flashSeconds: pairing.flash.onsetTime.seconds,
+                bloomAngle: pairing.flash.bloomAngle
             ))
         }
         return sightings

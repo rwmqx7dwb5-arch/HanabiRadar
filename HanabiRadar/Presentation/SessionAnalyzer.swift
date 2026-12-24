@@ -14,12 +14,17 @@ struct SessionAnalyzer {
         var id: Int
         var estimate: BurstEstimate
         var uncertainty: UncertaintyResult
-        /// Weight of this burst when the launch area is estimated.
+        /// Weight of this burst when the launch area is estimated: the pairing confidence, which
+        /// already combines how clear the flash and the bang were.
         var clusterWeight: Double
         /// Onset of its flash on the capture clock, which identifies it across analyses.
         var flashSeconds: Double
+        /// The angle (radians) it filled once open, if it was measured.
+        var bloomAngle: Double?
 
-        var summary: BurstSummary { BurstSummary(id: id, estimate: estimate, uncertainty: uncertainty) }
+        var summary: BurstSummary {
+            BurstSummary(id: id, estimate: estimate, uncertainty: uncertainty, bloomAngle: bloomAngle)
+        }
     }
 
     struct Result {
@@ -152,7 +157,8 @@ struct SessionAnalyzer {
             )
             bursts.append(Burst(
                 id: index + 1, estimate: estimate, uncertainty: uncertainty,
-                clusterWeight: burstConfidence(detected), flashSeconds: detected.flashSeconds
+                clusterWeight: detected.pairingConfidence, flashSeconds: detected.flashSeconds,
+                bloomAngle: detected.bloomAngle
             ))
         }
         bursts.sort { $0.id < $1.id }
@@ -183,13 +189,6 @@ struct SessionAnalyzer {
             group.cancelAll()
             return first
         }
-    }
-
-    /// A cheap per-burst confidence for clustering weight / gating: the product of the
-    /// pairing, flash and audio confidences (all 0...1), so a weak flash, a weak bang, or a
-    /// weak pairing each pulls the burst's influence down without a per-burst Monte Carlo run.
-    private func burstConfidence(_ detected: DetectedSighting) -> Double {
-        detected.pairingConfidence * detected.flashConfidence * detected.audioConfidence
     }
 }
 

@@ -15,15 +15,21 @@ public struct FlashDetectorConfig: Sendable {
     public var decayMargin: Double
     /// Safety cap on how many frames a single flash may keep rising.
     public var maxRisingFrames: Int
+    /// A flash whose bright region never covers this fraction is a spark or a rising tail.
+    public var minFlashArea: Double
+    /// Seconds after an onset during which the same firework is still opening.
+    public var refractorySeconds: Double
 
     public init(
         onsetRise: Double = 0.15,
         baselineWindow: Int = 15,
         maxBrightArea: Double = 0.5,
         globalRiseRatio: Double = 0.4,
-        minPeakLuminance: Double = 0.5,
+        minPeakLuminance: Double = 0.3,
         decayMargin: Double = 0.08,
-        maxRisingFrames: Int = 20
+        maxRisingFrames: Int = 20,
+        minFlashArea: Double = 0.0005,
+        refractorySeconds: Double = 0.5
     ) {
         self.onsetRise = onsetRise
         self.baselineWindow = baselineWindow
@@ -32,21 +38,25 @@ public struct FlashDetectorConfig: Sendable {
         self.minPeakLuminance = minPeakLuminance
         self.decayMargin = decayMargin
         self.maxRisingFrames = maxRisingFrames
+        self.minFlashArea = minFlashArea
+        self.refractorySeconds = refractorySeconds
     }
 }
 
 /// Deterministic, explainable flash detector. Fed one frame's luminance features at a
 /// time, it emits a `FlashCandidate` when a localized bright onset rises sharply and then
 /// peaks. Global exposure changes and gradual ramps are rejected; edge-clipped flashes
-/// are kept but down-weighted.
+/// are kept but down-weighted. One firework gives one flash, however slowly it fades.
 public final class FlashDetector {
     private let config: FlashDetectorConfig
-    private var basePeaks: [Double] = []
-    private var baseMeans: [Double] = []
-    private var rising = false
-    private var onset: FrameLuminanceSample?
-    private var peak: FrameLuminanceSample?
-    private var risingFrames = 0
+    /// The latest frames while nothing goes off.
+    private var baseline: [FrameLuminanceSample] = []
+    /// Every frame since the onset of the flash in progress, or empty.
+    private var rise: [FrameLuminanceSample] = []
+    private var lastOnset: Double?
+
+    /// Onset of the flash in progress, if any.
+    public var risingSince: CaptureTimestamp? { rise.first.map { $0.growingSince ?? $0.time } }
 
     public init(config: FlashDetectorConfig = FlashDetectorConfig()) {
         self.config = config
@@ -54,79 +64,75 @@ public final class FlashDetector {
 
     /// Feeds one frame; returns a `FlashCandidate` once a flash has peaked, else nil.
     public func process(_ frame: FrameLuminanceSample) -> FlashCandidate? {
-        let basePeak = average(basePeaks, fallback: frame.peakLuminance)
-        let baseMean = average(baseMeans, fallback: frame.meanLuminance)
-
-        if !rising {
-            let peakRise = frame.peakLuminance - basePeak
-            let meanRise = frame.meanLuminance - baseMean
-            let localized = frame.brightArea <= config.maxBrightArea
-            let notGlobal = meanRise <= config.globalRiseRatio * Swift.max(peakRise, 1e-9)
-            let brightEnough = frame.peakLuminance >= config.minPeakLuminance
-
-            if peakRise >= config.onsetRise && localized && notGlobal && brightEnough {
-                rising = true
-                onset = frame
-                peak = frame
-                risingFrames = 0
-                return nil
+        if rise.isEmpty {
+            if startsFlash(frame) {
+                rise = [frame]
+            } else {
+                baseline.append(frame)
+                if baseline.count > config.baselineWindow { baseline.removeFirst() }
             }
-            pushBaseline(frame)
             return nil
         }
 
-        risingFrames += 1
-        if let currentPeak = peak, frame.peakLuminance > currentPeak.peakLuminance {
-            peak = frame
-        }
-        let trackedPeak = peak?.peakLuminance ?? frame.peakLuminance
-        let peaked = frame.peakLuminance < (trackedPeak - config.decayMargin)
-        if !peaked && risingFrames < config.maxRisingFrames {
-            return nil
-        }
+        rise.append(frame)
+        let peak = rise.map(\.peakLuminance).max() ?? 0
+        let peaked = frame.peakLuminance < peak - config.decayMargin
+        guard peaked || rise.count > config.maxRisingFrames else { return nil }
 
-        let candidate = makeCandidate(basePeak: basePeak, baseMean: baseMean)
-        rising = false
-        onset = nil
-        peak = nil
-        risingFrames = 0
-        pushBaseline(frame)
+        let candidate = makeCandidate(
+            basePeak: average(\.peakLuminance, fallback: 0), baseMean: average(\.meanLuminance, fallback: 0)
+        )
+        // The level the firework has reached is the new normal: only something brighter or
+        // larger is another one, not this one still burning.
+        baseline = Array(rise.suffix(config.baselineWindow))
+        rise.removeAll()
+        guard candidate.brightArea >= config.minFlashArea else { return nil }
+        lastOnset = candidate.onsetTime.seconds
         return candidate
     }
 
+    private func startsFlash(_ frame: FrameLuminanceSample) -> Bool {
+        if let lastOnset, abs(frame.time.seconds - lastOnset) < config.refractorySeconds { return false }
+        let peakRise = frame.peakLuminance - average(\.peakLuminance, fallback: frame.peakLuminance)
+        let meanRise = frame.meanLuminance - average(\.meanLuminance, fallback: frame.meanLuminance)
+        // Among fireworks still glowing the peak can't rise any more, but the lit area does.
+        let areaJumped = frame.brightArea
+            >= 3 * average(\.brightArea, fallback: frame.brightArea) + 4 * config.minFlashArea
+        guard peakRise >= config.onsetRise || areaJumped else { return false }
+        let allowedRise = areaJumped ? Swift.max(peakRise, config.onsetRise) : peakRise
+        return frame.peakLuminance >= config.minPeakLuminance
+            && frame.brightArea <= config.maxBrightArea
+            && meanRise <= config.globalRiseRatio * allowedRise
+    }
+
     private func makeCandidate(basePeak: Double, baseMean: Double) -> FlashCandidate {
-        // `onset` and `peak` are always set while rising.
-        let onset = self.onset ?? self.peak!
-        let peak = self.peak ?? onset
+        // `rise` is never empty here. The first of equally bright frames is the peak.
+        let onset = rise[0]
+        let peak = rise.dropFirst().reduce(onset) { $1.peakLuminance > $0.peakLuminance ? $1 : $0 }
+        // Where most new light appeared at once is where it burst.
+        let widest = rise.dropFirst().reduce(onset) { $1.brightArea > $0.brightArea ? $1 : $0 }
         let peakRise = peak.peakLuminance - basePeak
         let meanRise = peak.meanLuminance - baseMean
 
         let sharpness = clamp01(peakRise / 0.4)
-        let localization = clamp01(1.0 - peak.brightArea / Swift.max(config.maxBrightArea, 1e-9))
+        let localization = clamp01(1.0 - widest.brightArea / Swift.max(config.maxBrightArea, 1e-9))
         let globalPenalty = (peakRise > 0 && meanRise > 0) ? clamp01(meanRise / peakRise) : 0.0
-        let edgePenalty = peak.atFrameEdge ? 0.3 : 0.0
+        let edgePenalty = widest.atFrameEdge ? 0.3 : 0.0
         let confidence = clamp01(0.5 * sharpness + 0.4 * localization + 0.1 - 0.3 * globalPenalty - edgePenalty)
 
         return FlashCandidate(
-            onsetTime: onset.time,
+            onsetTime: onset.growingSince ?? onset.time,
             peakTime: peak.time,
-            centroid: peak.brightCentroid,
+            centroid: widest.brightCentroid,
             peakLuminance: peak.peakLuminance,
-            brightArea: peak.brightArea,
+            brightArea: widest.brightArea,
             visualConfidence: confidence,
-            atFrameEdge: peak.atFrameEdge
+            atFrameEdge: widest.atFrameEdge
         )
     }
 
-    private func pushBaseline(_ frame: FrameLuminanceSample) {
-        basePeaks.append(frame.peakLuminance)
-        baseMeans.append(frame.meanLuminance)
-        if basePeaks.count > config.baselineWindow { basePeaks.removeFirst() }
-        if baseMeans.count > config.baselineWindow { baseMeans.removeFirst() }
-    }
-
-    private func average(_ values: [Double], fallback: Double) -> Double {
-        values.isEmpty ? fallback : values.reduce(0, +) / Double(values.count)
+    private func average(_ value: (FrameLuminanceSample) -> Double, fallback: Double) -> Double {
+        baseline.isEmpty ? fallback : baseline.map(value).reduce(0, +) / Double(baseline.count)
     }
 
     private func clamp01(_ value: Double) -> Double {

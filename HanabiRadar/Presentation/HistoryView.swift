@@ -165,6 +165,9 @@ private struct HistoryTotals: View {
             total("最も近い", length(distances.min()))
             total("最も遠い", length(distances.max()))
             total("最も高い", length(heights.max()))
+            if let widest = sessions.flatMap(\.bursts).compactMap(\.bloomMeters).max() {
+                total("最も大きい", Formatting.roughDistance(meters: widest, metric: metric))
+            }
         }
         .padding(.vertical, 6)
     }

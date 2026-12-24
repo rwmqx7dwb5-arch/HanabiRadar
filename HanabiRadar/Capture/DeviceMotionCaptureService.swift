@@ -21,7 +21,8 @@ final class DeviceMotionCaptureService: MotionCaptureService {
         }
         queue.name = "app.hanabiradar.motion"
         queue.maxConcurrentOperationCount = 1
-        manager.deviceMotionUpdateInterval = 1.0 / 100.0
+        // Interpolated in between; see the attitude capacity in `CaptureFactory`.
+        manager.deviceMotionUpdateInterval = 1.0 / 50.0
         // True north needs a location fix; without permission it never delivers an attitude, so
         // fall back to magnetic north (the analysis widens the heading error to match).
         let status = CLLocationManager().authorizationStatus

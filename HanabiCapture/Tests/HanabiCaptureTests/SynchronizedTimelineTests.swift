@@ -51,4 +51,17 @@ final class SynchronizedTimelineTests: XCTestCase {
         XCTAssertEqual(timeline.heading.count, 1)
         XCTAssertEqual(timeline.heading.oldest?.time.seconds, 5)
     }
+
+    func testTurnBetweenTwoMoments() throws {
+        var timeline = SynchronizedTimeline(capacity: 10)
+        XCTAssertNil(timeline.turnDegrees(from: CaptureTimestamp(seconds: 0), to: CaptureTimestamp(seconds: 1)))
+        timeline.recordAttitude(.identity, at: CaptureTimestamp(seconds: 0))
+        timeline.recordAttitude(
+            Quaternion(axis: Vector3(0, 0, 1), angle: .pi / 6), at: CaptureTimestamp(seconds: 1)
+        )
+        let turn = try XCTUnwrap(
+            timeline.turnDegrees(from: CaptureTimestamp(seconds: 0), to: CaptureTimestamp(seconds: 0.5))
+        )
+        XCTAssertEqual(turn, 15, accuracy: 0.01)
+    }
 }

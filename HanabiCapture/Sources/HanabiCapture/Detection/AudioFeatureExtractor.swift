@@ -42,6 +42,13 @@ public final class AudioFeatureExtractor {
         }
     }
 
+    /// Batches this far (s) from where the stream should be mean that samples went missing, e.g.
+    /// during a phone call.
+    private static let gapSeconds = 0.05
+    /// How much of a smaller deviation is taken over per batch. The microphone's clock runs
+    /// slightly off the nominal rate, which would add up over an evening.
+    private static let driftGain = 0.02
+
     private let config: Config
     private var pending: [Float] = []
     private var previousSpectrum: [Double] = []
@@ -59,9 +66,7 @@ public final class AudioFeatureExtractor {
     /// (overlapping when `hopSize < windowSize`); the samples they still share are kept
     /// buffered for the next call so the stream is windowed continuously.
     public func process(_ samples: [Float], startTime: CaptureTimestamp) -> [AudioFeatureFrame] {
-        if referenceTime == nil {
-            referenceTime = startTime
-        }
+        follow(startTime)
         pending.append(contentsOf: samples)
 
         var frames: [AudioFeatureFrame] = []
@@ -77,6 +82,23 @@ public final class AudioFeatureExtractor {
             nextWindowStart += hop
         }
         return frames
+    }
+
+    /// Keeps the window times on the capture clock, which each batch carries.
+    private func follow(_ startTime: CaptureTimestamp) {
+        guard let reference = referenceTime else {
+            referenceTime = startTime
+            return
+        }
+        let expected = reference.seconds + Double(nextWindowStart + pending.count) / config.sampleRate
+        let deviation = startTime.seconds - expected
+        guard deviation.isFinite else { return }
+        if abs(deviation) > Self.gapSeconds {
+            reset()
+            referenceTime = startTime
+        } else {
+            referenceTime = CaptureTimestamp(seconds: reference.seconds + deviation * Self.driftGain)
+        }
     }
 
     /// Discards buffered samples and history (call on stop / route change).

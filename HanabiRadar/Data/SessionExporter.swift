@@ -89,6 +89,8 @@ private struct SessionDTO: Encodable {
     let launchClusterCount: Int
     let largestClusterRadiusMeters: Double?
     let calculationVersion: String
+    /// Every firework of the session; empty for sessions saved before they were kept.
+    let bursts: [BurstSummary]
 
     init(record: MeasurementSessionRecord) {
         let iso = ISO8601DateFormatter()
@@ -104,6 +106,7 @@ private struct SessionDTO: Encodable {
         self.launchClusterCount = record.launchClusterCount
         self.largestClusterRadiusMeters = record.largestClusterRadiusMeters
         self.calculationVersion = record.calculationVersion
+        self.bursts = record.bursts
     }
 }
 

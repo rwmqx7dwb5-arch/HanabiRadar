@@ -30,9 +30,9 @@ enum CaptureFactory {
         }
         return CaptureCoordinator(
             capacity: 1800,
-            // 30 minutes at 100 Hz (about 9 MB): the attitude at the moment of every flash must
-            // still be there when the session is analyzed.
-            attitudeCapacity: 180_000,
+            // Two hours at 50 Hz (about 17 MB), longer than a fireworks show: the attitude at the
+            // moment of every flash must still be there when the session is analyzed.
+            attitudeCapacity: 360_000,
             camera: MockCameraCaptureService(),
             audio: MockAudioCaptureService(),
             motion: DeviceMotionCaptureService(),
