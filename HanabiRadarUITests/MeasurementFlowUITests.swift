@@ -100,6 +100,7 @@ final class MeasurementFlowUITests: XCTestCase {
         app.swipeUp()
         XCTAssertLessThan(headline.frame.minY, before - 100, "the page scrolls")
         snapshot("16-session-detail-summary")
+        app.swipeDown()       // the sections are behind the navigation bar, where taps don't reach them
         app.scrollTo("section-show").tap()
         XCTAssertTrue(app.byID("show-summary").waitForExistence(timeout: 5))
         snapshot("16-session-detail-show")
