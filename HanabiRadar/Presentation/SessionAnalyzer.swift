@@ -34,6 +34,7 @@ struct SessionAnalyzer {
         var summary: BurstSummary {
             var summary = BurstSummary(id: id, estimate: estimate, uncertainty: uncertainty, bloomAngle: bloomAngle)
             summary.elapsedSeconds = elapsedSeconds
+            summary.pairingConfidence = clusterWeight
             if isTimedByHand { summary.isTimedByHand = true }
             return summary
         }
@@ -168,7 +169,8 @@ struct SessionAnalyzer {
         var elevation = elevationProvider
         let deadline = Date().addingTimeInterval(Self.lookupBudgetSeconds)
 
-        var bursts: [Burst] = []
+        var estimates: [Int: (estimate: BurstEstimate, hasAltitude: Bool)] = [:]
+        var spreads: [Int: SpreadInputs] = [:]
         for index in order {
             let detected = sightings[index]
             let hasTime = Date() < deadline
@@ -190,7 +192,8 @@ struct SessionAnalyzer {
             // A firework marked by hand was only roughly in the middle of the picture.
             let aim = detected.flashIsManual ? HandMark.aimSigmaDegrees : 0
             let spread = weatherLive ? Self.reportedWeather : Self.guessedWeather
-            let uncertainty = UncertaintyEstimator().evaluate(
+            estimates[index] = (estimate, hasAltitude)
+            spreads[index] = SpreadInputs(
                 observer: detected.sighting.observer,
                 enuRay: solver.enuRay(for: detected.sighting),
                 deltaT: detected.sighting.deltaT,
@@ -208,16 +211,21 @@ struct SessionAnalyzer {
                     windSpeedSigma: spread.windSigma
                 )
             )
+        }
+
+        let uncertainties = await Self.uncertainties(of: spreads)
+        var bursts: [Burst] = []
+        for (index, detected) in sightings.enumerated() {
+            guard let solved = estimates[index], let uncertainty = uncertainties[index] else { continue }
             bursts.append(Burst(
-                id: index + 1, estimate: estimate, uncertainty: uncertainty,
+                id: index + 1, estimate: solved.estimate, uncertainty: uncertainty,
                 clusterWeight: detected.pairingConfidence, flashSeconds: detected.flashSeconds,
                 bloomAngle: detected.bloomAngle,
-                elapsedSeconds: detected.flashSeconds - sightings[0].flashSeconds, hasAltitude: hasAltitude,
+                elapsedSeconds: detected.flashSeconds - sightings[0].flashSeconds, hasAltitude: solved.hasAltitude,
                 isTimedByHand: detected.flashIsManual || detected.bangIsManual,
                 bangChoices: BangChoice.choices(from: detected.alternatives)
             ))
         }
-        bursts.sort { $0.id < $1.id }
         return Result(
             bursts: bursts,
             bestBurstID: bestIndex + 1,
@@ -226,6 +234,33 @@ struct SessionAnalyzer {
             weatherLive: weatherLive,
             temperatureCelsius: observerWeather.temperatureCelsius
         )
+    }
+
+    /// What the error bars of one burst are worked out from.
+    private struct SpreadInputs: Sendable {
+        var observer: GeodeticCoordinate
+        var enuRay: Vector3
+        var deltaT: Double
+        var weather: WeatherConditions
+        var inputs: UncertaintyEstimator.Inputs
+    }
+
+    /// Thousands of trials for each burst, on every core: a long show has hundreds of bursts. The
+    /// trials are seeded, so the order they finish in changes nothing.
+    private static func uncertainties(of bursts: [Int: SpreadInputs]) async -> [Int: UncertaintyResult] {
+        await withTaskGroup(of: (Int, UncertaintyResult).self) { group in
+            for (index, burst) in bursts {
+                group.addTask {
+                    (index, UncertaintyEstimator().evaluate(
+                        observer: burst.observer, enuRay: burst.enuRay, deltaT: burst.deltaT,
+                        weather: burst.weather, inputs: burst.inputs
+                    ))
+                }
+            }
+            var results: [Int: UncertaintyResult] = [:]
+            for await (index, result) in group { results[index] = result }
+            return results
+        }
     }
 
     /// How long per-burst network lookups may take in total before the rest go without them.

@@ -65,7 +65,7 @@ struct SessionDetailView: View {
         .sheet(isPresented: $choosingSite) {
             KnownSiteView(
                 observer: session.observer, bursts: session.measuredBursts, sites: session.measuredLaunchSites,
-                chosen: session.knownSite, metric: metric, onConfirm: setKnownSite
+                chosen: session.knownSite ?? ViewingPlanStore.load()?.site(seenFrom: session.observer), metric: metric, onConfirm: setKnownSite
             )
         }
         .sensoryFeedback(.selection, trigger: selectedID)
@@ -139,6 +139,9 @@ struct SessionDetailView: View {
             }
             BurstFacts(summary: selected, metric: metric)
         case .show:
+            if let timeline = ShowTimeline(bursts) {
+                ShowReplayCard(bursts: bursts, timeline: timeline, metric: metric)
+            }
             if let statistics = ShowStatistics(bursts) {
                 ShowSummaryCard(statistics: statistics, metric: metric, onSelect: onShow)
             }

@@ -86,6 +86,7 @@
     <ul>
       <li><strong>Apple WeatherKit</strong>: 音速補正のため、観測点の<em>座標</em>を Apple の気象サービスへ送ります。</li>
       <li><strong>国土地理院 標高 API</strong>: 地上高の計算のため、推定爆発地点などの<em>座標</em>（日本国内のみ）を国土地理院へ送ります。名前やアカウント情報は送りません。</li>
+      <li><strong>Apple の地図</strong>: 地図の表示と場所の検索のため、表示範囲と入力した検索語を Apple へ送ります。</li>
       <li><strong>広告（Google AdMob、無料版のみ）</strong>: Google の広告 SDK が端末の識別子、IP アドレス（おおよその地域の推定に使われます）、広告の表示・操作情報を扱います。パーソナライズ広告は同意と追跡の許可がある場合のみです。アプリが取得した現在地を広告 SDK に渡すことはありません。プレミアム購入後は広告 SDK を起動しません。</li>
     </ul>
   </section>
@@ -93,6 +94,7 @@
     <h2>Data that leaves the device</h2>
     <ul>
       <li><strong>Apple WeatherKit</strong>: for sound-speed correction, the observer's <em>coordinates</em> are sent to Apple's weather service.</li>
+      <li><strong>Apple Maps</strong>: to show maps and search for places, the displayed area and your search words are sent to Apple.</li>
       <li><strong>GSI (Geospatial Information Authority of Japan) elevation API</strong>: to compute height above ground, <em>coordinates</em> such as the estimated burst point (inside Japan only) are sent to GSI. No name or account data is sent.</li>
       <li><strong>Ads (Google AdMob, free version only)</strong>: Google's ad SDK processes device identifiers, IP address (used to estimate approximate location), and ad interaction data. Personalized ads require consent and tracking permission. The app never passes the location it measures to the ad SDK. After a Premium purchase the ad SDK is not started.</li>
     </ul>

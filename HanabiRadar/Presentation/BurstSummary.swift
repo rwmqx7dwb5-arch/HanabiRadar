@@ -29,11 +29,33 @@ struct BurstSummary: Codable, Equatable, Identifiable {
     var elapsedSeconds: Double?
     /// Only there when the user marked the flash or the bang by hand.
     var isTimedByHand: Bool?
+    /// How sure it is that the bang belongs to the flash, 0...1. Missing in sessions saved by earlier versions.
+    var pairingConfidence: Double?
 
     /// The delay, or what it must have been for this distance.
     var soundDelay: Double { delaySeconds ?? distanceMeters / LiveMeasurements.soundSpeed }
 
     var confidenceCategory: ConfidenceCategory { ConfidenceCategory(rawValue: confidenceLevel) ?? .low }
+}
+
+/// The distance comes from the sound and the direction from the compass, which is far worse. One
+/// verdict for both would call a distance doubtful that is right within a few percent.
+extension BurstSummary {
+    /// Nil when it isn't known how clearly flash and bang belonged together: a wrong bang makes a
+    /// wrong distance, however narrow its range.
+    var distanceCertainty: ConfidenceCategory? {
+        guard let pairingConfidence, distanceMeters > 0 else { return nil }
+        let error = (distanceHigh95 - distanceLow95) / 2 / distanceMeters
+        if error > 0.12 || pairingConfidence < 0.2 { return .low }
+        return error > 0.05 || pairingConfidence < 0.4 ? .medium : .high
+    }
+
+    /// From the angle under which the user sees the area that holds the burst.
+    var directionCertainty: ConfidenceCategory? {
+        guard let radius95Meters else { return nil }
+        let degrees = atan2(radius95Meters, max(horizontalMeters, 0)) * 180 / .pi
+        return degrees <= 10 ? .high : degrees <= 25 ? .medium : .low
+    }
 }
 
 extension BurstSummary {
@@ -119,13 +141,15 @@ struct BurstStrip: View {
 
     private func chip(_ burst: BurstSummary) -> some View {
         let isSelected = burst.id == selectedID
+        // Next to a distance, so about the distance where that is known.
+        let certainty = burst.distanceCertainty ?? burst.confidenceCategory
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Text("\(burst.id) 発目")
                     .foregroundStyle(isSelected ? Theme.ember : Color.white.opacity(0.75))
-                Image(systemName: ConfidenceStyle.symbol(burst.confidenceCategory))
-                    .foregroundStyle(ConfidenceStyle.color(burst.confidenceCategory))
-                    .accessibilityLabel(Text("信頼度 \(Formatting.confidenceLabel(burst.confidenceCategory))"))
+                Image(systemName: ConfidenceStyle.symbol(certainty))
+                    .foregroundStyle(ConfidenceStyle.color(certainty))
+                    .accessibilityLabel(Text("確かさ \(Formatting.confidenceLabel(certainty))"))
             }
             .font(.caption.weight(.semibold))
             Text(verbatim: Formatting.distance(meters: burst.distanceMeters, metric: metric))

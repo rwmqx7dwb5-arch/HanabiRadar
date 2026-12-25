@@ -141,6 +141,9 @@ struct ResultView: View {
             }
             numbersCard
         case .show:
+            if let timeline = ShowTimeline(result.bursts.map(\.summary)) {
+                ShowReplayCard(bursts: result.bursts.map(\.summary), timeline: timeline, metric: metric)
+            }
             if let statistics {
                 ShowSummaryCard(statistics: statistics, metric: metric, onSelect: onShow)
             }
@@ -277,7 +280,7 @@ struct ResultView: View {
             CardTitle("爆発地点の直下（推定）")
             ValueRow("緯度経度", Formatting.coordinate(estimate.subpoint, precision: report.horizontalPrecision))
             ValueRow("95%範囲", String(localized: "半径約 \(distance(report.horizontalRadius95Meters))"))
-            ValueRow("信頼度", "\(Int((report.confidence * 100).rounded()))%")
+            ValueRow("総合の信頼度", "\(Int((report.confidence * 100).rounded()))%")
             ValueRow("水平距離", distance(estimate.horizontalDistance))
             ValueRow("仰角", String(format: "%.0f°", estimate.elevationDegrees))
             footnote(Text(verbatim: Formatting.heightLine(

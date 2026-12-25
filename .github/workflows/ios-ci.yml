@@ -16,8 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The quickest part, so it takes a UI test along.
           - suite: unit
-            tests: -only-testing:HanabiRadarTests
+            tests: >-
+              -only-testing:HanabiRadarTests
+              -only-testing:HanabiRadarUITests/MeasurementFlowUITests/testPlanningAheadPointsToTheLaunchSite
           - suite: ui-screens
             tests: -only-testing:HanabiRadarUITests -skip-testing:HanabiRadarUITests/MeasurementFlowUITests
           - suite: ui-flow
@@ -35,6 +38,7 @@ jobs:
               -skip-testing:HanabiRadarUITests/MeasurementFlowUITests/testMeasurementFitsInLandscape
               -skip-testing:HanabiRadarUITests/MeasurementFlowUITests/testWrongDetectionsAreUndoneAndASavedSessionCanBeDeleted
               -skip-testing:HanabiRadarUITests/MeasurementFlowUITests/testTheGuideLeadsIntoPractice
+              -skip-testing:HanabiRadarUITests/MeasurementFlowUITests/testPlanningAheadPointsToTheLaunchSite
     steps:
       # Pin to a commit SHA before release for supply-chain hardening.
       - uses: actions/checkout@v4
@@ -87,7 +91,7 @@ jobs:
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
       - name: Export screenshots
-        if: always() && (matrix.suite == 'ui-flow' || matrix.suite == 'ui-corrections' || matrix.suite == 'ui-tour')
+        if: always() && matrix.suite != 'ui-screens'
         run: |
           xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/attachments
           python3 - <<'PY'
@@ -102,7 +106,7 @@ jobs:
           PY
           sips -Z 1400 build/screenshots/*.png > /dev/null      # plenty to judge a layout
       - name: Upload screenshots
-        if: always() && (matrix.suite == 'ui-flow' || matrix.suite == 'ui-corrections' || matrix.suite == 'ui-tour')
+        if: always() && matrix.suite != 'ui-screens'
         uses: actions/upload-artifact@v4
         with:
           name: screenshots-${{ matrix.suite }}

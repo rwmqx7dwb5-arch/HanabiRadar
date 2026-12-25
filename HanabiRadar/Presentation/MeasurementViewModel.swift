@@ -112,6 +112,8 @@ final class MeasurementViewModel: ObservableObject {
         var audioEnergy = 0.0
     }
     private var sessionStartedAt = Date()
+    /// Made before the show; tells where to look until the first firework goes off.
+    private var plan: ViewingPlan?
     /// Flashes (by onset) the user took out of the session.
     private var excludedFlashes: Set<Double> = []
     /// Bangs (by onset) the user assigned to flashes (by onset).
@@ -178,6 +180,7 @@ final class MeasurementViewModel: ObservableObject {
         guard controller == nil else { return }
         resetDetection()
         sessionStartedAt = Date()
+        plan = practice ? nil : ViewingPlanStore.load()
         stage = .preparing
         let coordinator = CaptureFactory.makeMotionLocationCoordinator(logger: logger, practice: practice)
         self.coordinator = coordinator
@@ -652,6 +655,8 @@ final class MeasurementViewModel: ObservableObject {
         let locations = coordinator?.timeline.location.count ?? 0
         if attitudeCount != attitudes { attitudeCount = attitudes }
         if locationCount != locations { locationCount = locations }
+        let observer = coordinator?.timeline.location.newest?.value.coordinate
+        aimModel.show(planned: observer.flatMap { plan?.direction(from: $0) })
         let compass = coordinator?.timeline.heading.newest?.value.accuracyDegrees
         let isPoor = compass.map(CompassAccuracy.isPoor) ?? false
         if compassIsPoor != isPoor { compassIsPoor = isPoor }

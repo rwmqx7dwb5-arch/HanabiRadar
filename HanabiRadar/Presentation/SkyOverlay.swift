@@ -121,7 +121,13 @@ struct SkyOverlay: View {
                                 .accessibilityHidden(true)
                         }
                     }
-                    if let target = model.pendingDirection ?? model.markers.last?.direction,
+                    // Only until the first firework shows where they really are.
+                    if model.markers.isEmpty, model.pendingDirection == nil, let planned = model.plannedDirection,
+                       let point = screenPoint(planned, pose, geometry.size) {
+                        PlannedMarker()
+                            .position(point)
+                    }
+                    if let target = model.pendingDirection ?? model.markers.last?.direction ?? model.plannedDirection,
                        screenPoint(target, pose, geometry.size) == nil {
                         arrow(toward: target, pose, geometry.size)
                     }
@@ -155,8 +161,32 @@ struct SkyOverlay: View {
                 x: size.width / 2 + arrowRadius * CGFloat(cos(angle)),
                 y: size.height / 2 + arrowRadius * CGFloat(sin(angle))
             )
-            .accessibilityLabel(Text("花火は画面の外です"))
+            .accessibilityLabel(
+                model.markers.isEmpty && model.pendingDirection == nil
+                    ? Text("打ち上げ場所は画面の外です") : Text("花火は画面の外です")
+            )
             .accessibilityIdentifier("sky-arrow")
+    }
+}
+
+/// Where to expect the first firework. A dashed ring, as nothing has been measured there.
+private struct PlannedMarker: View {
+    var body: some View {
+        Circle()
+            .strokeBorder(Theme.sky, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+            .frame(width: 56, height: 56)
+            .overlay(alignment: .bottom) {
+                Text("下見した打ち上げ場所")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .fixedSize()
+                    .offset(y: 28)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("planned-marker")
     }
 }
 
