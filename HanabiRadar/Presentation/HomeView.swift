@@ -183,6 +183,13 @@ struct HomeView: View {
             .accessibilityIdentifier("go-guide")
         }
         .fixedSize(horizontal: false, vertical: true)       // both tiles as tall as the taller one
+        NavigationLink {
+            ViewingPlanScreen(metric: metric, lastObserver: sessions.first?.observer)
+        } label: {
+            MenuCard(title: "下見", detail: "見る場所から花火がどう見えるか、行く前に確かめられます。", symbol: "map")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("go-plan")
     }
 }
 

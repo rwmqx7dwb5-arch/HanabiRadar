@@ -140,6 +140,8 @@ struct SkyScene: View, Animatable {
     var replay: SceneReplay?
     /// Off where the direction must stay private, as in a shared picture.
     var showsCompass = true
+    /// A moment of the whole show being replayed, or nil for the still picture.
+    var show: ShowMoment?
 
     var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(camera.headingDegrees, camera.pitchDegrees) }
@@ -156,7 +158,16 @@ struct SkyScene: View, Animatable {
             drawGround(layout, projection, size, in: context)
             drawTower(layout, projection, in: context)
             for burst in bursts where burst.id != selectedID {
-                drawOther(burst, projection, in: context)
+                if show == nil || show?.faded.contains(burst.id) == true {
+                    drawOther(burst, projection, in: context)
+                }
+            }
+            if let show {
+                for burst in bursts {
+                    if let progress = show.glowing[burst.id] {
+                        drawGlowing(burst, progress: progress, projection, in: context)
+                    }
+                }
             }
             // Last, so nothing covers it.
             if let selected = bursts.first(where: { $0.id == selectedID }) {
@@ -275,6 +286,18 @@ struct SkyScene: View, Animatable {
             center: point, startRadius: 0, endRadius: 11
         ))
         context.fill(Path(ellipseIn: circle(point, 3.5)), with: .color(Theme.rose))
+    }
+
+    /// One of many in the replay of a show.
+    private func drawGlowing(
+        _ burst: BurstSummary, progress: Double, _ projection: SceneProjection, in context: GraphicsContext
+    ) {
+        let place = SceneLayout.position(burst)
+        let point = projection.point(place)
+        line([projection.point(.init(east: place.east, north: place.north)), point], .white.opacity(0.25), width: 1, in: context)
+        let reach = burst.bloomMeters.map { min(max($0 / 2 * projection.scale, 14), 56) } ?? 30
+        let color = [Theme.ember, Theme.rose, Theme.sky][burst.id % 3]
+        FireworkShell(center: point, reach: reach, rays: 28, color: color).draw(progress: progress, in: context)
     }
 
     private func drawSelected(

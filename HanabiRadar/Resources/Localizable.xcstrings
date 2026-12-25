@@ -1,6 +1,161 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "確かさ %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Certainty: %@" } }
+      }
+    },
+    "総合の信頼度" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Overall confidence" } }
+      }
+    },
+    "花火大会をふり返る" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Replay the show" } }
+      }
+    },
+    "最初の花火から %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ since the first one" } }
+      }
+    },
+    "%lld 発を続けて再生" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Play all %lld fireworks" } }
+      }
+    },
+    "花火のない時間は短くします。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Quiet stretches are shortened." } }
+      }
+    },
+    "測った花火を続けて再生" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Play the measured fireworks in a row" } }
+      }
+    },
+    "下見" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Plan ahead" } }
+      }
+    },
+    "見る場所から花火がどう見えるか、行く前に確かめられます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "See how fireworks will look from your spot before you go." } }
+      }
+    },
+    "下見を消す" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete plan" } }
+      }
+    },
+    "場所が見つかりませんでした" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No place found" } }
+      }
+    },
+    "別の言葉で探すか、地図を動かして選んでください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Try other words, or move the map to choose a place." } }
+      }
+    },
+    "見る場所" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Viewing spot" } }
+      }
+    },
+    "場所を探す" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Search for a place" } }
+      }
+    },
+    "現在地" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Current location" } }
+      }
+    },
+    "十字で選ぶ場所" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Place to choose with the crosshair" } }
+      }
+    },
+    "地図を動かして、花火が上がる場所に十字を合わせてください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Move the map so the crosshair is where the fireworks go up." } }
+      }
+    },
+    "花火の大きさ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Firework size" } }
+      }
+    },
+    "%lld号玉" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No. %lld shell" } }
+      }
+    },
+    "打ち上げ場所まで" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To the launch site" } }
+      }
+    },
+    "見る方位" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Direction to look" } }
+      }
+    },
+    "見上げる角度" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Angle above the horizon" } }
+      }
+    },
+    "音の遅れ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sound delay" } }
+      }
+    },
+    "見える大きさ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Apparent size" } }
+      }
+    },
+    "腕を伸ばしたこぶし約 %@ 個分" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "About %@ fists at arm’s length" } }
+      }
+    },
+    "低い位置に見えます。建物や木に隠れないか、現地で確かめてください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "They will appear low. Check on site that no buildings or trees are in the way." } }
+      }
+    },
+    "ほぼ真上に見えます。立ち入りが制限される場所でないか、主催者の案内を確かめてください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "They will be almost overhead. Check with the organizer that the place isn’t off limits." } }
+      }
+    },
+    "一般的な花火の高さと大きさによる目安です。土地の高低差と建物は考えていません。測定をはじめると、花火が上がるまで打ち上げ場所の方向を画面に示します。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A guide based on typical heights and sizes; hills and buildings are not considered. When you start measuring, the screen points to the launch site until the first firework goes off." } }
+      }
+    },
+    "下見した打ち上げ場所" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Planned launch site" } }
+      }
+    },
+    "打ち上げ場所は画面の外です" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The launch site is out of view" } }
+      }
+    },
+    "端末内に保存した測定履歴と下見をすべて削除します。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Deletes all measurements and the plan saved on this device." } }
+      }
+    },
     "音が聞こえた" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "I heard it" } }
@@ -371,11 +526,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Between %1$@ and %2$@ (95%% likely)" } }
       }
     },
-    "信頼度" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Confidence" } }
-      }
-    },
     "音が届くまでを再生" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Replay the sound's journey" } }
@@ -689,11 +839,6 @@
     "保存せずに終了" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Leave without saving" } }
-      }
-    },
-    "信頼度 %@" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Confidence: %@" } }
       }
     },
     "光った瞬間と方向をとらえます" : {
@@ -1069,11 +1214,6 @@
     "単位" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Units" } }
-      }
-    },
-    "端末内に保存した測定履歴をすべて削除します。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Deletes all measurement history stored on this device." } }
       }
     },
     "削除" : {

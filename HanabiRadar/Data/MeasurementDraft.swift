@@ -120,6 +120,7 @@ final class LeftoverMeasurement: ObservableObject {
     private static func prepareForUITest(_ store: MeasurementDraftStore) {
         store.clear()
         store.clearLeftover()
+        ViewingPlanStore.save(nil)
         guard AppLaunch.seedLeftover else { return }
         store.save {
             MeasurementDraft(

@@ -113,7 +113,7 @@ struct SettingsView: View {
                 Button("すべての履歴を削除", role: .destructive) { confirmingDelete = true }
                     .accessibilityIdentifier("delete-all-data")
             } footer: {
-                Text("端末内に保存した測定履歴をすべて削除します。")
+                Text("端末内に保存した測定履歴と下見をすべて削除します。")
             }
             .confirmationDialog(
                 "すべての履歴を削除しますか？",
@@ -172,6 +172,7 @@ struct SettingsScreen: View {
         SettingsView(onDeleteAllData: {
             try? SessionStore(context: context, retentionLimit: nil).deleteAll()
             LeftoverMeasurement.shared.discard()
+            ViewingPlanStore.save(nil)
         })
     }
 }

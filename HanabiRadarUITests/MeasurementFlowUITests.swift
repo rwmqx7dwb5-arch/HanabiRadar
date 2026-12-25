@@ -306,6 +306,12 @@ final class MeasurementFlowUITests: XCTestCase {
         snapshot("02-sample-facts")
         app.scrollTo("section-show").tap()
         XCTAssertTrue(app.byID("show-summary").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.byID("play-show").exists)
+        app.scrollTo("play-show").tap()
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '最初の花火から'")).firstMatch
+                .waitForExistence(timeout: 5), "the show plays"
+        )
         snapshot("02-sample-summary")
         app.scrollTo("section-map").tap()
         XCTAssertTrue(app.scrollTo("result-map-link").exists)
@@ -320,6 +326,7 @@ final class MeasurementFlowUITests: XCTestCase {
         // A record in the summary leads back to its burst.
         app.scrollTo("section-show").tap()
         let record = app.byID("show-summary").buttons.firstMatch
+        for _ in 0..<3 where !record.isHittable { app.swipeUp() }
         record.tap()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(app.byID("result-view").isHittable, "its figures come into view")
@@ -343,6 +350,40 @@ final class MeasurementFlowUITests: XCTestCase {
         app.byID("go-purchase").tap()
         XCTAssertTrue(app.byID("purchase-view").waitForExistence(timeout: 10))
         snapshot("07-purchase")
+    }
+
+    /// A spot and a launch site are chosen before the show; the measurement then points there.
+    func testPlanningAheadPointsToTheLaunchSite() {
+        let app = launch()
+        XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 30))
+        app.scrollTo("go-plan").tap()
+        let map = app.byID("plan-map")
+        XCTAssertTrue(map.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.byID("plan-figures").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.byID("delete-plan").exists, "nothing is kept before a choice")
+        Thread.sleep(forTimeInterval: 2)       // map tiles
+        map.swipeLeft()
+        XCTAssertTrue(app.byID("delete-plan").waitForExistence(timeout: 10), "moving the map is a choice")
+        app.buttons["10号玉"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)       // the map glides to a stop
+        snapshot("70-plan")
+        app.buttons["見る場所"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)
+        snapshot("71-plan-spot")
+        app.goBack()
+
+        XCTAssertTrue(app.byID("go-measurement").waitForExistence(timeout: 10))
+        app.byID("go-measurement").tap()
+        let hint = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN {'planned-marker', 'sky-arrow'}")).firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 20), "the way to the launch site is shown")
+        snapshot("72-plan-measure")
+        app.byID("close-measurement").tap()
+
+        app.scrollTo("go-plan").tap()
+        XCTAssertTrue(app.byID("delete-plan").waitForExistence(timeout: 10), "the plan is kept")
+        app.byID("delete-plan").tap()
+        XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 10))
     }
 
     func testMeasurementFitsInLandscape() {

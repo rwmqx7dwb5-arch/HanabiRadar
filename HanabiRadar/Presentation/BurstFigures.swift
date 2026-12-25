@@ -36,7 +36,7 @@ struct BurstStory<Accessory: View>: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("result-view")
                 Spacer(minLength: 8)
-                ConfidenceBadge(category: selected.confidenceCategory)
+                CertaintyBadge(category: selected.distanceCertainty ?? selected.confidenceCategory)
             }
             Text(verbatim: length(selected.distanceMeters))
                 .font(.system(size: 68, weight: .bold, design: .rounded))
@@ -85,7 +85,8 @@ struct BurstFacts: View {
                 )
                 FactTile(
                     label: "方位", symbol: "safari", value: Formatting.azimuth(summary.azimuthDegrees),
-                    note: Text("見上げる角度 \(String(format: "%.0f°", summary.elevationDegrees))")
+                    note: Text("見上げる角度 \(String(format: "%.0f°", summary.elevationDegrees))"),
+                    certainty: summary.directionCertainty
                 )
             }
             row {
@@ -127,6 +128,8 @@ private struct FactTile: View {
     let symbol: String
     let value: String
     let note: Text?
+    /// Said where it differs from that of the distance above.
+    var certainty: ConfidenceCategory?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -148,6 +151,15 @@ private struct FactTile: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if let certainty {
+                Label {
+                    Text("確かさ \(Formatting.confidenceLabel(certainty))")
+                } icon: {
+                    Image(systemName: ConfidenceStyle.symbol(certainty))
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(ConfidenceStyle.color(certainty))
             }
         }
         .frame(maxHeight: .infinity, alignment: .topLeading)
@@ -212,13 +224,13 @@ struct SectionSwitcher: View {
 }
 
 /// Icon and words together, so the level never depends on color alone.
-struct ConfidenceBadge: View {
+struct CertaintyBadge: View {
     let category: ConfidenceCategory
 
     var body: some View {
         let color = ConfidenceStyle.color(category)
         Label {
-            Text("信頼度 \(Formatting.confidenceLabel(category))")
+            Text("確かさ \(Formatting.confidenceLabel(category))")
         } icon: {
             Image(systemName: ConfidenceStyle.symbol(category))
         }

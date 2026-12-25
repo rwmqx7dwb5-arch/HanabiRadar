@@ -21,10 +21,16 @@ final class AimModel: ObservableObject {
     /// Measured bursts, oldest first, and the flash whose bang is still on its way.
     @Published private(set) var markers: [SkyMarker] = []
     @Published private(set) var pendingDirection: Vector3?
+    /// Where the plan made before the show puts the launch site.
+    @Published private(set) var plannedDirection: Vector3?
 
     func update(_ new: Aim?, pose newPose: Pose?) {
         if aim != new { aim = new }
         if pose != newPose { pose = newPose }
+    }
+
+    func show(planned new: Vector3?) {
+        if plannedDirection != new { plannedDirection = new }
     }
 
     func show(markers new: [SkyMarker], pending: Vector3?) {
