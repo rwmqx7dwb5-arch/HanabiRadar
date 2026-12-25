@@ -28,8 +28,10 @@ final class MeasurementGuidanceTests: XCTestCase {
         XCTAssertEqual(phase(.failed), .failed)
     }
 
-    func testMicrophoneDenialNeverPromisesAnAnalysis() {
-        XCTAssertEqual(phase(.running, .directionOnly, awaiting: true), .soundUnavailable)
+    func testWithoutAMicrophoneTheBangsAreMarkedByHand() {
+        XCTAssertEqual(phase(.running, .directionOnly), .soundUnavailable)
+        XCTAssertEqual(phase(.running, .directionOnly, awaiting: true), .waitingForBang)
+        XCTAssertEqual(phase(.running, .directionOnly, measured: 1), .ready)
     }
 
     func testManualLocationStillMeasures() {

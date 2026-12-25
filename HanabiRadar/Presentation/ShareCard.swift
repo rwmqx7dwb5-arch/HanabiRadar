@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The picture that goes out with a shared result. It carries no coordinates and no direction
 /// (the scene is always turned the same way), so sharing it never gives away where the user stood.
@@ -92,6 +93,47 @@ struct ShowShareCard: View {
     }
 }
 
+/// The firework itself with its distance. Unlike the other cards it may show the surroundings.
+struct PictureShareCard: View {
+    let image: UIImage
+    let summary: BurstSummary
+    let metric: Bool
+
+    var body: some View {
+        let isWide = image.size.width > image.size.height
+        VStack(spacing: 0) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: isWide ? 480 : 360)
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("花火まで")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.8))
+                    Text("約 \(Formatting.distance(meters: summary.distanceMeters, metric: metric))")
+                        .font(.system(size: 38, weight: .bold, design: .rounded))
+                        .foregroundStyle(Theme.ember)
+                    Text("高さ 約 \(Formatting.distance(meters: summary.heightMeters, metric: metric))・光と音から推定")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.8))
+                }
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                Spacer(minLength: 8)
+                Text(verbatim: "Hanabi Radar")
+                    .font(.system(.footnote, design: .rounded).weight(.semibold))
+                    .foregroundStyle(.white)
+                    .fixedSize()
+            }
+            .padding(16)
+        }
+        .frame(width: isWide ? 480 : 360)
+        .background(Theme.ink)
+        .environment(\.colorScheme, .dark)
+    }
+}
+
 private extension View {
     /// Draws a card as a picture; nil only if rendering fails.
     @MainActor
@@ -110,20 +152,32 @@ struct ShareResultButton: View {
     let show: [BurstSummary]
     let metric: Bool
 
+    /// The picture of the chosen burst, if there is one. Offered apart from the card, which never
+    /// gives a place away.
+    var picture: FireworkPicture?
+
     @State private var image: Image?
+    @State private var pictureImage: Image?
     @State private var showImage: Image?
 
     private struct Key: Equatable {
         var bursts: [BurstSummary]
         var metric: Bool
+        var picture: FireworkPicture?
     }
 
     var body: some View {
+        let statistics = ShowStatistics(show)
         Group {
-            if let statistics = ShowStatistics(show) {
+            if statistics != nil || picture != nil {
                 Menu {
+                    if let pictureImage {
+                        link("写真つきで共有", image: pictureImage, text: Formatting.shareText(summary: summary, metric: metric))
+                    }
                     link("この花火を共有", image: image, text: Formatting.shareText(summary: summary, metric: metric))
-                    link("測定全体を共有", image: showImage, text: Formatting.shareText(show: statistics, metric: metric))
+                    if let statistics {
+                        link("測定全体を共有", image: showImage, text: Formatting.shareText(show: statistics, metric: metric))
+                    }
                 } label: {
                     label("結果を共有")
                 }
@@ -134,6 +188,11 @@ struct ShareResultButton: View {
         .accessibilityIdentifier("share-result")
         .task(id: Key(bursts: [summary], metric: metric)) {
             image = ShareCard(summary: summary, metric: metric).rendered()
+        }
+        .task(id: Key(bursts: [summary], metric: metric, picture: picture)) {
+            pictureImage = picture?.image.flatMap {
+                PictureShareCard(image: $0, summary: summary, metric: metric).rendered()
+            }
         }
         .task(id: Key(bursts: show, metric: metric)) {
             showImage = ShowStatistics(show).flatMap {

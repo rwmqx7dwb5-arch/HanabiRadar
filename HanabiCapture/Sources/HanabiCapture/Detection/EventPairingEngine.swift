@@ -72,21 +72,38 @@ public struct EventPairingEngine: Sendable {
 
     public init() {}
 
+    /// `chosenBangs` holds what the user corrected: the onset of a flash, and that of its bang.
     public func pair(
         flashes: [FlashCandidate],
         audio: [AudioTransientCandidate],
-        config: PairingConfig = PairingConfig()
+        config: PairingConfig = PairingConfig(),
+        chosenBangs: [Double: Double] = [:]
     ) -> [PairedBurst] {
         let ordered = flashes.sorted { $0.onsetTime.seconds < $1.onsetTime.seconds }
         let heard = Heard(audio)
         let options = ordered.map { candidates(for: $0, heard: heard, config: config) }
-        let usualDelay = usualDelay(options, config: config)
         var usedAudio: Set<Int> = []
         var results: [Int: PairedBurst] = [:]
+        var voters = options
+
+        // The user knows best.
+        for (index, all) in options.enumerated() {
+            guard let bang = chosenBangs[ordered[index].onsetTime.seconds], var chosen = all.first(where: {
+                abs($0.pairing.audio.onsetTime.seconds - bang) < 1e-6 && !usedAudio.contains($0.audioIndex)
+            }) else { continue }
+            chosen.pairing.isUserCorrected = true
+            chosen.pairing.pairingConfidence = Swift.max(chosen.pairing.pairingConfidence, Self.chosenConfidence)
+            usedAudio.insert(chosen.audioIndex)
+            results[index] = burst(chosen, among: all)
+            // One bang put right tells how far away the others are, too.
+            chosen.pairing.pairingConfidence = Self.chosenVote
+            voters[index] = [chosen]
+        }
+        let usualDelay = usualDelay(voters, config: config)
 
         // Flashes that fit the usual delay choose first, so a stray flash can't take their bang.
         if let usualDelay {
-            for (index, all) in options.enumerated() {
+            for (index, all) in options.enumerated() where results[index] == nil {
                 let fitting = all.first {
                     !usedAudio.contains($0.audioIndex)
                         && abs($0.pairing.deltaT - usualDelay) <= config.delayTolerance
@@ -105,6 +122,11 @@ public struct EventPairingEngine: Sendable {
         }
         return ordered.indices.compactMap { results[$0] }
     }
+
+    /// A pairing the user chose is at least this sure, however faint its bang.
+    private static let chosenConfidence = 0.7
+    /// How much it counts towards the usual delay; a detected one counts 1 at most.
+    private static let chosenVote = 2.0
 
     private struct Candidate {
         var audioIndex: Int

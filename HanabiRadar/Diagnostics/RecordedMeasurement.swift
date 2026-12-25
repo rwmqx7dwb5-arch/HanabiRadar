@@ -19,10 +19,13 @@ struct RecordedMeasurement: Codable, Equatable {
         var atFrameEdge: Bool
         /// Missing in older files.
         var bloomAngle: Double?
+        /// Only there when the user marked it by hand.
+        var isManual: Bool?
     }
     struct Transient: Codable, Equatable {
         var onset, peak, peakEnergy, transientConfidence, echoProbability: Double
         var clippingDetected: Bool
+        var isManual: Bool?
     }
     /// How far off (degrees) the compass said it might be at a flash.
     struct Heading: Codable, Equatable { var t, accuracy: Double }
@@ -97,7 +100,7 @@ struct RecordedMeasurement: Codable, Equatable {
                 centroid: NormalizedPoint(x: $0.centroidX, y: $0.centroidY),
                 peakLuminance: $0.peakLuminance, brightArea: $0.brightArea,
                 visualConfidence: $0.visualConfidence, atFrameEdge: $0.atFrameEdge,
-                bloomAngle: $0.bloomAngle
+                bloomAngle: $0.bloomAngle, isManual: $0.isManual ?? false
             )
         }
     }
@@ -107,7 +110,8 @@ struct RecordedMeasurement: Codable, Equatable {
             AudioTransientCandidate(
                 onsetTime: CaptureTimestamp(seconds: $0.onset), peakTime: CaptureTimestamp(seconds: $0.peak),
                 peakEnergy: $0.peakEnergy, transientConfidence: $0.transientConfidence,
-                echoProbability: $0.echoProbability, clippingDetected: $0.clippingDetected
+                echoProbability: $0.echoProbability, clippingDetected: $0.clippingDetected,
+                isManual: $0.isManual ?? false
             )
         }
     }
@@ -123,7 +127,7 @@ struct RecordedMeasurement: Codable, Equatable {
     /// without network providers unless given, so the replay is deterministic.
     func replay(
         elevationProvider: ElevationProviding? = nil, weatherProvider: WeatherConditionsProviding? = nil,
-        excludedFlashes: Set<Double> = []
+        excludedFlashes: Set<Double> = [], chosenBangs: [Double: Double] = [:]
     ) async -> SessionAnalyzer.Result? {
         let timeline = self.timeline()
         let accuracy = timeline.locationAccuracySummary()
@@ -139,7 +143,8 @@ struct RecordedMeasurement: Codable, Equatable {
             flashes: flashCandidates(), transients: transientCandidates(),
             timeline: timeline, intrinsics: cameraIntrinsics(), conditions: conditions,
             cameraToDevice: cameraToDevice.map { Quaternion(w: $0.w, x: $0.x, y: $0.y, z: $0.z) } ?? .identity,
-            elevationProvider: elevationProvider, weatherProvider: weatherProvider, excludedFlashes: excludedFlashes
+            elevationProvider: elevationProvider, weatherProvider: weatherProvider,
+            excludedFlashes: excludedFlashes, chosenBangs: chosenBangs
         )
     }
 
@@ -205,14 +210,14 @@ struct RecordedMeasurement: Codable, Equatable {
                     centroidX: $0.centroid.x, centroidY: $0.centroid.y,
                     peakLuminance: $0.peakLuminance, brightArea: $0.brightArea,
                     visualConfidence: $0.visualConfidence, atFrameEdge: $0.atFrameEdge,
-                    bloomAngle: $0.bloomAngle
+                    bloomAngle: $0.bloomAngle, isManual: $0.isManual ? true : nil
                 )
             },
             transients: transients.map {
                 Transient(
                     onset: $0.onsetTime.seconds, peak: $0.peakTime.seconds, peakEnergy: $0.peakEnergy,
                     transientConfidence: $0.transientConfidence, echoProbability: $0.echoProbability,
-                    clippingDetected: $0.clippingDetected
+                    clippingDetected: $0.clippingDetected, isManual: $0.isManual ? true : nil
                 )
             },
             headings: headings.isEmpty ? nil : headings,

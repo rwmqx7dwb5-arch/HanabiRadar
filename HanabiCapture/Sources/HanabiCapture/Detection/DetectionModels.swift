@@ -63,6 +63,8 @@ public struct FlashCandidate: Sendable, Equatable {
     public var atFrameEdge: Bool
     /// The angle (radians) the firework filled once open; nil when it couldn't be measured.
     public var bloomAngle: Double?
+    /// The user reported it with a tap (`HandMark`), so its time and place are rough.
+    public var isManual: Bool
 
     public init(
         onsetTime: CaptureTimestamp,
@@ -72,7 +74,8 @@ public struct FlashCandidate: Sendable, Equatable {
         brightArea: Double,
         visualConfidence: Double,
         atFrameEdge: Bool,
-        bloomAngle: Double? = nil
+        bloomAngle: Double? = nil,
+        isManual: Bool = false
     ) {
         self.onsetTime = onsetTime
         self.peakTime = peakTime
@@ -82,5 +85,6 @@ public struct FlashCandidate: Sendable, Equatable {
         self.visualConfidence = visualConfidence
         self.atFrameEdge = atFrameEdge
         self.bloomAngle = bloomAngle
+        self.isManual = isManual
     }
 }

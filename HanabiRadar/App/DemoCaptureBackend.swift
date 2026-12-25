@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import HanabiCore
 import HanabiCapture
 
@@ -55,6 +55,38 @@ final class DemoCaptureBackend: UnifiedCaptureBackend, @unchecked Sendable {
         task = new
     }
 
+    /// A drawn firework, lying on its side as the camera of an upright phone delivers it: the sky is
+    /// at the left edge.
+    private static func picture(at place: NormalizedPoint, width: Double) -> Data {
+        let size = CGSize(width: 1280, height: 720)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.8) { renderer in
+            let context = renderer.cgContext
+            let colors = [
+                CGColor(red: 0.01, green: 0.02, blue: 0.08, alpha: 1), CGColor(red: 0.10, green: 0.10, blue: 0.24, alpha: 1),
+            ]
+            if let sky = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: nil) {
+                context.drawLinearGradient(sky, start: .zero, end: CGPoint(x: 1280, y: 0), options: [])
+            }
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
+            context.fill([CGRect(x: 1210, y: 0, width: 70, height: 720)])      // the ground
+            let centerX = place.x * 1280, centerY = place.y * 720
+            for ring in 1...9 {
+                let radius = width * 640 * Double(ring) / 9
+                let glow = Double(ring) / 9
+                context.setFillColor(CGColor(red: 1, green: 0.62 + 0.27 * glow, blue: 0.25, alpha: 0.35 + 0.63 * glow))
+                for ray in 0..<40 {
+                    let angle = Double(ray) / 40 * 2 * Double.pi
+                    let dot = 1.5 + 3 * glow
+                    let x = centerX + radius * cos(angle), y = centerY + radius * sin(angle)
+                    context.fillEllipse(in: CGRect(x: x - dot, y: y - dot, width: dot * 2, height: dot * 2))
+                }
+            }
+        }
+    }
+
     /// One 30 fps video frame and the two audio windows that go with it.
     private static func emit(frame: Int, to onEvent: @Sendable (UnifiedEvent) -> Void) {
         let seconds = Double(frame) / 30
@@ -74,9 +106,12 @@ final class DemoCaptureBackend: UnifiedCaptureBackend, @unchecked Sendable {
                 lensIdentifier: "demo", frameRate: 30
             )
         ))))
+        if let open = show.first(where: { Int(($0.flash + 0.6) * 30) == frame }), FireworkPicture.isWanted {
+            onEvent(.picture(onset: CaptureTimestamp(seconds: open.flash), jpeg: picture(at: open.at, width: open.width)))
+        }
         for window in 0..<2 {
             let audioSeconds = seconds + Double(window) / 60
-            let isLoud = show.contains {
+            let isLoud = !AppLaunch.forceMicrophoneDenied && show.contains {
                 audioSeconds >= $0.flash + $0.delay && audioSeconds < $0.flash + $0.delay + 0.1
             }
             let audioTime = CaptureTimestamp(seconds: audioSeconds)

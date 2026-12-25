@@ -37,7 +37,7 @@
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
     <key>NSCameraUsageDescription</key>
-    <string>花火の発光位置と方向を測定するためにカメラを使用します。</string>
+    <string>花火の発光位置と方向の測定と、花火の写真を端末内に残すためにカメラを使用します。</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>花火の発光から爆発音が届くまでの時間を測定するためにマイクを使用します。</string>
     <key>NSLocationWhenInUseUsageDescription</key>

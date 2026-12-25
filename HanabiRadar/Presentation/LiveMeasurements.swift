@@ -29,10 +29,12 @@ struct LiveMeasurements: Equatable {
 
     static func resolve(
         flashes: [FlashCandidate], transients: [AudioTransientCandidate], nowSeconds: Double,
-        excludedFlashes: Set<Double> = []
+        excludedFlashes: Set<Double> = [], chosenBangs: [Double: Double] = [:]
     ) -> LiveMeasurements {
         // The same pairing the analysis uses, so the live list and the result agree.
-        let pairs = EventPairingEngine().pair(flashes: flashes, audio: EchoDetector().annotate(transients))
+        let pairs = EventPairingEngine().pair(
+            flashes: flashes, audio: EchoDetector().annotate(transients), chosenBangs: chosenBangs
+        )
         // Dropped after pairing, so a removed burst can't hand its bang to another flash.
         let kept = pairs.filter { !excludedFlashes.contains($0.best.flash.onsetTime.seconds) }
         let measured = kept.enumerated().map { index, pair in

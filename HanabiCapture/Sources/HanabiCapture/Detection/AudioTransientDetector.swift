@@ -36,6 +36,8 @@ public struct AudioTransientCandidate: Sendable, Equatable {
     /// Probability this transient is an echo, filled in by `EchoDetector` (0 here).
     public var echoProbability: Double
     public var clippingDetected: Bool
+    /// The user reported it with a tap (`HandMark`), so its time is rough.
+    public var isManual: Bool
 
     public init(
         onsetTime: CaptureTimestamp,
@@ -43,7 +45,8 @@ public struct AudioTransientCandidate: Sendable, Equatable {
         peakEnergy: Double,
         transientConfidence: Double,
         echoProbability: Double = 0,
-        clippingDetected: Bool = false
+        clippingDetected: Bool = false,
+        isManual: Bool = false
     ) {
         self.onsetTime = onsetTime
         self.peakTime = peakTime
@@ -51,6 +54,7 @@ public struct AudioTransientCandidate: Sendable, Equatable {
         self.transientConfidence = transientConfidence
         self.echoProbability = echoProbability
         self.clippingDetected = clippingDetected
+        self.isManual = isManual
     }
 }
 

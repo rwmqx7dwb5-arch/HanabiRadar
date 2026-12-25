@@ -1,6 +1,8 @@
 import Foundation
 import AVFoundation
+import CoreImage
 import CoreMedia
+import ImageIO
 import CoreVideo
 import AudioToolbox
 import HanabiCore
@@ -34,12 +36,17 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
     /// Windows the microphone PCM into `AudioFeatureFrame`s. Created lazily once the real
     /// sample rate is known; touched only on `queue` (captureOutput / teardown).
     private var audioExtractor: AudioFeatureExtractor?
+    /// The firework (onset) photographed last; touched only on `queue`.
+    private var picturedOnset: Double?
+    private let pictureQueue = DispatchQueue(label: "app.hanabiradar.picture", qos: .utility)
+    private let pictureContext = CIContext()
     /// Horizontal field of view of the active format; set in `configure`, before any frame.
     private var fieldOfViewDegrees = 0.0
 
     func start(_ onEvent: @escaping @Sendable (UnifiedEvent) -> Void) async throws {
         setHandler(onEvent)
         skyAnalyzer = SkyChangeAnalyzer()       // no frames arrive yet
+        picturedOnset = nil
         try configure()
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             queue.async {
@@ -307,7 +314,34 @@ final class DeviceUnifiedCaptureSession: NSObject, UnifiedCaptureBackend, Camera
         let fullHeight = CVPixelBufferGetHeight(pixelBuffer)
         let intrinsics = cameraIntrinsics(from: sampleBuffer, width: fullWidth, height: fullHeight)
         let sky = luminance(from: pixelBuffer, time: time)
+        if let bloom = sky.bloom { photograph(pixelBuffer, bloom: bloom, time: time) }
         return .video(sky, metadata: FrameMetadata(intrinsics: intrinsics, lensIdentifier: "wide", frameRate: 0))
+    }
+
+    /// Keeps one picture of each firework, once it has opened. Encoded elsewhere, so no frame is
+    /// dropped for it.
+    private func photograph(_ pixelBuffer: CVPixelBuffer, bloom: Bloom, time: CaptureTimestamp) {
+        let onset = bloom.onset
+        guard picturedOnset != onset.seconds, time.seconds - onset.seconds >= Self.openingSeconds,
+              FireworkPicture.isWanted else { return }
+        picturedOnset = onset.seconds
+        let frame = CIImage(cvPixelBuffer: pixelBuffer)
+        pictureQueue.async { [weak self] in
+            guard let self, let jpeg = self.jpeg(of: frame) else { return }
+            self.emit(.picture(onset: onset, jpeg: jpeg))
+        }
+    }
+
+    /// How long a firework takes to open.
+    private static let openingSeconds = 0.5
+    private static let longestPictureSide = 1280.0
+
+    private func jpeg(of frame: CIImage) -> Data? {
+        let scale = min(1, Self.longestPictureSide / Double(max(frame.extent.width, frame.extent.height)))
+        let small = frame.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let quality = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
+        return pictureContext.jpegRepresentation(of: small, colorSpace: colorSpace, options: [quality: 0.8])
     }
 
     /// Downsamples the Y (luma) plane of a bi-planar 4:2:0 buffer into a small grid of square

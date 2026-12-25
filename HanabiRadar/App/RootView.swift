@@ -24,6 +24,7 @@ struct RootView: View {
     /// The measurement on screen, if any. It lives here because several tabs can start one.
     @State private var measuring: MeasuringSession?
     @State private var sawResult = false
+    @ObservedObject private var request = MeasureRequest.shared
 
     var body: some View {
         TabView(selection: $tab) {
@@ -65,6 +66,12 @@ struct RootView: View {
             .preferredColorScheme(.dark)
         }
         .task { await LeftoverMeasurement.shared.look() }
+        .onChange(of: request.isPending, initial: true) { _, isPending in
+            guard isPending else { return }
+            request.isPending = false
+            // The first-launch guide explains the permissions that measuring asks for.
+            if onboardingCompleted, !showingOnboarding, measuring == nil { measuring = .real }
+        }
         .onAppear {
             if AppLaunch.forceOnboarding || !(onboardingCompleted || AppLaunch.isUITest) {
                 showingOnboarding = true

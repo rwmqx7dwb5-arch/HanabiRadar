@@ -48,7 +48,9 @@ iPhone を花火へ向けて待つだけ。画面内の発光を検出し、数�
 「打ち上げ区域」として提示します。気象は音速補正のために現在条件を取得し、取得時刻と提供元（Apple Weather）を
 併記します。
 
-推定計算は端末内で行います。生の映像・音声は外部へ送信しません。天気と標高の取得には座標を使い、
+花火が開いた瞬間の写真も自動で残せます（端末内のみ・設定で切れます）。
+
+推定計算は端末内で行います。映像・写真・音声は外部へ送信しません。天気と標高の取得には座標を使い、
 無料版には広告があります。
 測量・警備・軍事・捜査・災害対応などの専門用途を目的としないエンターテインメントアプリです。
 
@@ -76,7 +78,9 @@ confirmed fact. A single iPhone cannot pin down the exact mortar position, so th
 presented as an estimated area from multiple bursts. Weather is fetched for sound-speed correction
 and shown with its timestamp and source (Apple Weather).
 
-All estimation runs on device. Raw video and audio are never uploaded. Coordinates are used to
+It also keeps a picture of each firework as it opens (on your device only; you can turn this off).
+
+All estimation runs on device. Video, pictures and audio are never uploaded. Coordinates are used to
 fetch weather and ground elevation, and the free version shows ads. It is a consumer entertainment app — not a surveying, security, or surveillance tool.
 
 Everything needed to measure is free. An optional one-time Premium removes ads and adds unlimited

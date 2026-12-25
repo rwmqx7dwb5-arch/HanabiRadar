@@ -15,6 +15,8 @@ struct SessionDetailView: View {
     @State private var naming = false
     @State private var confirmingDelete = false
     @State private var choosingSite = false
+    /// Read once: it is a large file.
+    @State private var pictures: [Int: FireworkPicture] = [:]
 
     var body: some View {
         // Decoded once per redraw, not once per use.
@@ -48,7 +50,7 @@ struct SessionDetailView: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let selected {
-                    ShareResultButton(summary: selected, show: bursts, metric: metric)
+                    ShareResultButton(summary: selected, show: bursts, metric: metric, picture: pictures[selected.id])
                 }
                 menu
             }
@@ -68,6 +70,7 @@ struct SessionDetailView: View {
         }
         .sensoryFeedback(.selection, trigger: selectedID)
         .sensoryFeedback(.selection, trigger: section)
+        .task { pictures = session.pictures }
         .accessibilityIdentifier("session-detail")
     }
 
@@ -131,6 +134,9 @@ struct SessionDetailView: View {
         SectionSwitcher(sections: ResultSection.allCases, selection: section) { section = $0 }
         switch section {
         case .burst:
+            if let picture = pictures[selected.id] {
+                FireworkPictureCard(picture: picture)
+            }
             BurstFacts(summary: selected, metric: metric)
         case .show:
             if let statistics = ShowStatistics(bursts) {

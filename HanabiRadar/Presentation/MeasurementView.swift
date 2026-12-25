@@ -235,7 +235,7 @@ struct MeasurementView: View {
                 if let banner = PermissionBanner.forCapability(model.capability) {
                     PermissionBannerView(banner: banner)
                 }
-                if model.capability == .manualLocation {
+                if model.needsManualLocation, model.capability != .unavailable {
                     manualLocationButton
                 }
                 if model.isInterrupted {
@@ -362,15 +362,49 @@ struct MeasurementView: View {
     private var correction: some View {
         switch model.phase {
         case .waitingForBang:
-            correctionButton("花火の光ではなかった", id: "skip-flash") { model.skipPendingFlash() }
+            buttonRow {
+                markButton("音が聞こえた", id: "mark-bang") { model.markBang() }
+                correctionButton("花火の光ではなかった", id: "skip-flash") { model.skipPendingFlash() }
+            }
+        case .waitingForFlash, .soundUnavailable:
+            markButton("いま光った", id: "mark-flash") { model.markFlash() }
         case .ready:
-            correctionButton("この花火を除く", id: "exclude-newest") {
-                excluding = model.live.measured.last
-                confirmingExclusion = excluding != nil
+            buttonRow {
+                markButton("いま光った", id: "mark-flash") { model.markFlash() }
+                correctionButton("この花火を除く", id: "exclude-newest") {
+                    excluding = model.live.measured.last
+                    confirmingExclusion = excluding != nil
+                }
             }
         default:
             EmptyView()
         }
+    }
+
+    /// Side by side if they fit, else one below the other.
+    private func buttonRow<Buttons: View>(@ViewBuilder _ buttons: () -> Buttons) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: verticalSizeClass == .compact ? 8 : 14) { buttons() }
+            VStack(alignment: .leading, spacing: 4) { buttons() }
+        }
+    }
+
+    /// Reports by hand what the camera or the microphone missed.
+    private func markButton(
+        _ title: LocalizedStringKey, id: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: "hand.tap")
+                .font(verticalSizeClass == .compact ? .footnote.weight(.semibold) : .subheadline.weight(.semibold))
+                .lineLimit(1)
+                .foregroundStyle(.white)
+                .padding(.horizontal, verticalSizeClass == .compact ? 10 : 14)
+                .frame(minHeight: 44)
+                .background(.white.opacity(0.18), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 
     private func correctionButton(
@@ -379,8 +413,9 @@ struct MeasurementView: View {
         Button(action: action) {
             Label(title, systemImage: "minus.circle")
                 .font(.footnote.weight(.semibold))
+                .lineLimit(1)
                 .foregroundStyle(Theme.ember)
-                .frame(minHeight: 36)
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -430,7 +465,7 @@ struct MeasurementView: View {
         case .preparing, .analyzing: return "hourglass"
         case .cameraBlocked: return "video.slash"
         case .failed: return "exclamationmark.triangle"
-        case .soundUnavailable: return "mic.slash"
+        case .soundUnavailable: return "hand.tap"
         case .waitingForFlash: return "viewfinder"
         case .waitingForBang: return "ear"
         case .ready: return "checkmark.circle.fill"
@@ -442,9 +477,9 @@ struct MeasurementView: View {
         case .preparing: return "準備中"
         case .cameraBlocked: return "測定できません"
         case .failed: return "カメラを開始できませんでした"
-        case .soundUnavailable: return "音を検出できません"
+        case .soundUnavailable: return "手で記録できます"
         case .waitingForFlash: return model.practice ? "まもなく花火が上がります" : "花火にカメラを向けてください"
-        case .waitingForBang: return "音が届くのを待っています"
+        case .waitingForBang: return model.capability == .directionOnly ? "音が聞こえたらボタンを押してください" : "音が届くのを待っています"
         case .ready: return "いまの花火までの距離"
         case .analyzing: return "解析中…"
         }
@@ -455,10 +490,10 @@ struct MeasurementView: View {
         case .preparing: return "カメラとマイクを準備しています。"
         case .cameraBlocked: return "設定でカメラを許可すると測定できます。"
         case .failed: return "ほかのアプリがカメラを使っていないか確認してください。"
-        case .soundUnavailable: return "距離の推定には爆発音が必要です。設定でマイクを許可してください。"
+        case .soundUnavailable: return "花火にカメラを向けてください。光ったあと、音が聞こえた瞬間にボタンを押すと距離が出ます。"
         case .waitingForFlash:
             if model.missedBang {
-                return "さきほどの光の音は聞き取れませんでした。遠すぎるか、周りの音にまぎれた可能性があります。"
+                return "さきほどの光の音は聞き取れませんでした。次は、聞こえた瞬間に「音が聞こえた」を押しても測れます。"
             }
             return model.practice
                 ? "本番では、花火が開くあたりにカメラを向けて待ちます。"
@@ -643,16 +678,20 @@ private struct MeasurementResultSheet: View {
                 result: result, metric: metric, recording: model.practice ? nil : model.recording,
                 sampleNotice: model.practice ? "これは練習です。実際の測定結果ではありません。" : nil,
                 title: model.practice ? "練習の結果" : "結果",
-                onExclude: model.saved ? nil : { model.exclude(burstID: $0) }
+                onExclude: model.saved ? nil : { model.exclude(burstID: $0) },
+                onChooseBang: model.saved ? nil : { id, bang in Task { await model.chooseBang(bang, burstID: id) } }
             )
+                .workingOverlay(model.analyzing)
                 .safeAreaInset(edge: .bottom) { bottomBar }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("測定に戻る") { model.dismissResult() }
+                            .disabled(model.analyzing)
                             .accessibilityIdentifier("close-result")
                     }
                 }
         }
+        .interactiveDismissDisabled(model.analyzing)
         .sessionNameAlert(isPresented: $naming, session: model.savedRecord)
         .alert("保存に失敗しました", isPresented: $model.saveError) {
             Button("OK", role: .cancel) {}
@@ -663,6 +702,7 @@ private struct MeasurementResultSheet: View {
     private var bottomBar: some View {
         if model.practice {
             Button("練習を終える", action: onFinish)
+                .disabled(model.analyzing)
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("finish-practice")
                 .nightBar()
@@ -700,7 +740,7 @@ private struct MeasurementResultSheet: View {
                     Label("履歴に保存", systemImage: "tray.and.arrow.down")
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(saving)
+                .disabled(saving || model.analyzing)
                 .accessibilityIdentifier("save-to-history")
             }
         }

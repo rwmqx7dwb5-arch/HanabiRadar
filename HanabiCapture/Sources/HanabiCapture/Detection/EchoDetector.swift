@@ -25,6 +25,8 @@ public struct EchoDetector: Sendable {
     public func annotate(_ transients: [AudioTransientCandidate]) -> [AudioTransientCandidate] {
         var result = transients.sorted { $0.peakTime.seconds < $1.peakTime.seconds }
         for i in result.indices {
+            // Somebody heard it as the bang itself, and nobody knows how loud it was.
+            guard !result[i].isManual else { continue }
             var echoProbability = 0.0
             // Backwards in time, only as far as an echo can lie behind: a show has thousands of bangs.
             for j in stride(from: i - 1, through: 0, by: -1) {

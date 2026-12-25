@@ -24,6 +24,24 @@ public enum DeviceFrames {
         )
         return (LineOfSight.azimuthDegrees(enuRay: ray), LineOfSight.elevationDegrees(enuRay: ray))
     }
+
+    /// How a back-camera picture has to be turned to stand upright.
+    public static func pictureOrientation(deviceToENU: Quaternion) -> PictureOrientation {
+        let upInDevice = deviceToENU.normalized().conjugate.act(on: Vector3(0, 0, 1))
+        let up = backCameraToDevice.conjugate.act(on: upInDevice)      // image right, image down
+        if abs(up.x) >= abs(up.y) { return up.x < 0 ? .right : .left }
+        return up.y < 0 ? .up : .down
+    }
+}
+
+/// Which side of a stored picture is up. The raw values are those of the EXIF orientation tag.
+public enum PictureOrientation: Int, Codable, Sendable {
+    case up = 1
+    case down = 3
+    /// The left edge of the stored picture is its top.
+    case right = 6
+    /// The right edge of the stored picture is its top.
+    case left = 8
 }
 
 /// Builds camera intrinsics from what AVFoundation delivers.

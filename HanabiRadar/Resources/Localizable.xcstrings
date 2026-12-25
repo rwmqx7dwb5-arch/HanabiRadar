@@ -1,6 +1,121 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "音が聞こえた" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "I heard it" } }
+      }
+    },
+    "いま光った" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It just flashed" } }
+      }
+    },
+    "音が聞こえたらボタンを押してください" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Tap when you hear the bang" } }
+      }
+    },
+    "手で記録できます" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Tap to measure" } }
+      }
+    },
+    "花火にカメラを向けてください。光ったあと、音が聞こえた瞬間にボタンを押すと距離が出ます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Point the camera at the fireworks. After a flash, tap the button the moment you hear its bang to get the distance." } }
+      }
+    },
+    "さきほどの光の音は聞き取れませんでした。次は、聞こえた瞬間に「音が聞こえた」を押しても測れます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The bang of that flash wasn’t picked up. Next time you can also tap “I heard it” the moment you hear it." } }
+      }
+    },
+    "爆発音を自動で検出できません。音が聞こえた瞬間にボタンを押すと測れます。自動で測るには、設定でマイクを許可してください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bangs can’t be detected automatically. You can still measure by tapping a button the moment you hear one. Allow the microphone in Settings to measure automatically." } }
+      }
+    },
+    "別の音を選ぶ" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose another sound" } }
+      }
+    },
+    "%lld 発目の音はどれでしたか？" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Which sound was firework %lld?" } }
+      }
+    },
+    "いまは %@後の音で計算しています。別の音がこの花火の音だったときに選んでください。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The estimate uses the sound %@ after the flash. Choose another one if that was this firework’s bang." } }
+      }
+    },
+    "%@後の音（約 %@）" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ later (about %2$@)" } }
+      }
+    },
+    "手で記録した時刻です" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Timed by hand" } }
+      }
+    },
+    "この花火の写真" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Picture of this firework" } }
+      }
+    },
+    "写真つきで共有" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Share with the picture" } }
+      }
+    },
+    "写真" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pictures" } }
+      }
+    },
+    "花火の写真を残す" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keep pictures of fireworks" } }
+      }
+    },
+    "測定中に、開いた花火を自動で 1 枚ずつ撮ります。写真は端末内の履歴にだけ保存し、送信しません。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Takes one picture of each firework as it opens. Pictures are kept only in the history on this device and are never uploaded." } }
+      }
+    },
+    "手でも記録できる" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You can mark them by hand" } }
+      }
+    },
+    "光や音を拾えないときは、その瞬間に画面のボタンを押します" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "If a flash or bang isn’t picked up, tap the button on screen at that moment" } }
+      }
+    },
+    "測定した回数" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sessions" } }
+      }
+    },
+    "%lld 回" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld" } }
+      }
+    },
+    "花火を測る" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Measure Fireworks" } }
+      }
+    },
+    "カメラを開いて、花火までの距離の測定をはじめます。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Opens the camera and starts measuring how far away the fireworks are." } }
+      }
+    },
     "地図で答え合わせ" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Check against the map" } }
@@ -279,11 +394,6 @@
     "花火の光ではなかった" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "That wasn't a firework" } }
-      }
-    },
-    "さきほどの光の音は聞き取れませんでした。遠すぎるか、周りの音にまぎれた可能性があります。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The bang of the last flash wasn't heard. It may be too far away, or lost in the noise around you." } }
       }
     },
     "まず練習してみる" : {
@@ -1311,11 +1421,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn’t start the camera" } }
       }
     },
-    "音を検出できません" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Can’t detect sound" } }
-      }
-    },
     "花火にカメラを向けてください" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Point the camera at the fireworks" } }
@@ -1341,11 +1446,6 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Check that no other app is using the camera." } }
       }
     },
-    "距離の推定には爆発音が必要です。設定でマイクを許可してください。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The bang is needed to estimate distance. Allow microphone access in Settings." } }
-      }
-    },
     "気象と標高を取得しています。数秒かかることがあります。" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking up weather and elevation. This can take a few seconds." } }
@@ -1354,11 +1454,6 @@
     "無料版の履歴は最新 %lld 件までです。保存すると最も古い記録が消えます。" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "The free version keeps %lld sessions. Saving this one removes the oldest." } }
-      }
-    },
-    "爆発音を検出できないため、距離と位置を推定できません。設定でマイクを許可してください。" : {
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bangs can’t be detected, so distance and position can’t be estimated. Allow microphone access in Settings." } }
       }
     },
     "現在地を取得できません。下のボタンから観測地点を地図で指定するか、設定で位置情報を許可してください。" : {

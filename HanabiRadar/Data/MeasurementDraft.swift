@@ -9,6 +9,8 @@ struct MeasurementDraft: Codable, Equatable, Identifiable {
     var savedAt: Date
     /// Onsets of the flashes the user took out.
     var excludedFlashes: [Double]
+    /// Which bang belongs to which flash, where the user corrected it (onsets).
+    var chosenBangs: [Double: Double]?
     var recording: RecordedMeasurement
 
     var id: Date { startedAt }
@@ -17,7 +19,7 @@ struct MeasurementDraft: Codable, Equatable, Identifiable {
     var burstCount: Int {
         LiveMeasurements.resolve(
             flashes: recording.flashCandidates(), transients: recording.transientCandidates(),
-            nowSeconds: 0, excludedFlashes: Set(excludedFlashes)
+            nowSeconds: 0, excludedFlashes: Set(excludedFlashes), chosenBangs: chosenBangs ?? [:]
         ).measured.count
     }
 
@@ -28,7 +30,7 @@ struct MeasurementDraft: Codable, Equatable, Identifiable {
         return await recording.replay(
             elevationProvider: ElevationProviderFactory.makeDefault(),
             weatherProvider: isRecent && !AppLaunch.useMockSensors ? WeatherKitProvider() : nil,
-            excludedFlashes: Set(excludedFlashes)
+            excludedFlashes: Set(excludedFlashes), chosenBangs: chosenBangs ?? [:]
         )
     }
 }
