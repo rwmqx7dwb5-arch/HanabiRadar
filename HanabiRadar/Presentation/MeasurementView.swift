@@ -323,7 +323,7 @@ struct MeasurementView: View {
                     .minimumScaleFactor(0.7)
                     .accessibilityIdentifier("measurement-view")
                 Spacer(minLength: 8)
-                if showsSoundTrack {
+                if showsSoundTrack, model.capability != .directionOnly {
                     MicrophoneMeter(
                         level: AudioLevel.normalized(energy: model.latestAudioEnergy), bangDetected: bangActive
                     )
@@ -342,6 +342,7 @@ struct MeasurementView: View {
                 caption(Text(phaseMessage))
             }
             correction
+                .padding(.top, verticalSizeClass == .compact ? 0 : 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
