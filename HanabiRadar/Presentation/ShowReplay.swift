@@ -41,17 +41,11 @@ struct ShowTimeline: Equatable {
     /// What there is to see this long into the replay.
     func moment(at time: Double) -> ShowMoment {
         var moment = ShowMoment()
-        for (index, cue) in cues.enumerated() where cue.start <= time {
+        for cue in cues where cue.start <= time {
             let progress = (time - cue.start) / Self.glowSeconds
             if progress < 1 { moment.glowing[cue.id] = progress } else { moment.faded.insert(cue.id) }
             moment.count += 1
-            // The clock runs on toward the next burst, faster through a pause that was cut.
             moment.elapsed = cue.elapsed
-            if cues.indices.contains(index + 1) {
-                let next = cues[index + 1]
-                let share = next.start > cue.start ? min((time - cue.start) / (next.start - cue.start), 1) : 1
-                moment.elapsed += (next.elapsed - cue.elapsed) * share
-            }
         }
         return moment
     }
@@ -65,7 +59,7 @@ struct ShowMoment: Equatable {
     var faded: Set<Int> = []
     /// How many have gone off so far.
     var count = 0
-    /// Seconds since the first burst, as it really was.
+    /// When the latest of them went off, in seconds since the first burst, as it really was.
     var elapsed = 0.0
 }
 

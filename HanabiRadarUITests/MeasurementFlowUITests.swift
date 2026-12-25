@@ -354,7 +354,7 @@ final class MeasurementFlowUITests: XCTestCase {
 
     /// A spot and a launch site are chosen before the show; the measurement then points there.
     func testPlanningAheadPointsToTheLaunchSite() {
-        let app = launch()
+        let app = launch(["-demo-capture", "-quiet-sky"])
         XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 30))
         app.scrollTo("go-plan").tap()
         let map = app.byID("plan-map")
@@ -364,6 +364,7 @@ final class MeasurementFlowUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)       // map tiles
         map.swipeLeft()
         XCTAssertTrue(app.byID("delete-plan").waitForExistence(timeout: 10), "moving the map is a choice")
+        map.swipeDown()        // northeast of the spot, where the simulated phone points
         app.buttons["10号玉"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 2)       // the map glides to a stop
         snapshot("70-plan")

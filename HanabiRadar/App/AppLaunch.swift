@@ -30,6 +30,11 @@ enum AppLaunch {
         demoCapture && CommandLine.arguments.contains("-stray-light")
     }
 
+    /// UI-test hook: the camera runs, but no firework ever goes up.
+    static var quietSky: Bool {
+        demoCapture && CommandLine.arguments.contains("-quiet-sky")
+    }
+
     /// UI-test hook: opens on the first-launch guide, which UI tests otherwise skip.
     static var forceOnboarding: Bool {
         isUITest && CommandLine.arguments.contains("-force-onboarding")
