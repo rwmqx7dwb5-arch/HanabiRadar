@@ -65,7 +65,8 @@
   <section data-lang="ja">
     <h2>端末内で使用する情報</h2>
     <ul>
-      <li><strong>カメラ映像・マイク音声</strong>: 発光の検出と爆発音までの時間差の測定にのみ使用。リングバッファ上の特徴量で処理し、生メディアは常時保存しません（診断保存はユーザーの明示操作時のみ）。</li>
+      <li><strong>カメラ映像・マイク音声</strong>: 発光の検出と爆発音までの時間差の測定にのみ使用。リングバッファ上の特徴量で処理し、動画と音声は保存しません。</li>
+      <li><strong>花火の写真</strong>: 測定中に開いた花火を 1 発につき 1 枚撮り、保存した測定と一緒に端末内にだけ残します。設定の「花火の写真を残す」で切れます。外部へは送信しません（ご自身で共有した場合を除く）。</li>
       <li><strong>現在地</strong>: 観測地点として位置計算に使用。<em>When In Use</em> のみで、常時取得はしません。</li>
       <li><strong>モーション</strong>: 端末の向き・角度の測定に使用。</li>
     </ul>
@@ -73,7 +74,8 @@
   <section data-lang="en">
     <h2>Information used on device</h2>
     <ul>
-      <li><strong>Camera &amp; microphone</strong>: used only to detect the flash and time the bang. Processed as features in a short ring buffer; raw media is not persisted (diagnostic saving happens only on your explicit action).</li>
+      <li><strong>Camera &amp; microphone</strong>: used only to detect the flash and time the bang. Processed as features in a short ring buffer; video and audio are not saved.</li>
+      <li><strong>Pictures of fireworks</strong>: one picture of each firework is taken as it opens and kept only on your device, with the measurement you save. Turn this off with “Keep pictures of fireworks” in Settings. Pictures are never uploaded, unless you share one yourself.</li>
       <li><strong>Location</strong>: used as the observation point for the geometry. <em>When In Use</em> only; never in the background.</li>
       <li><strong>Motion</strong>: used to measure the device's orientation and angle.</li>
     </ul>
@@ -98,13 +100,13 @@
 
   <section data-lang="ja">
     <h2>保存と削除</h2>
-    <p>測定履歴は端末内にのみ保存されます。測定中の結果（花火の時刻と向き、観測地点。映像と音声は含みません）も、アプリが閉じられたときに備えて端末内に一時保存し、保存または破棄したときに消去します。設定画面の「すべての履歴を削除」からいつでも削除できます。
+    <p>測定履歴は端末内にのみ保存されます。測定中の結果（花火の時刻と向き、観測地点。映像・写真・音声は含みません）も、アプリが閉じられたときに備えて端末内に一時保存し、保存または破棄したときに消去します。設定画面の「すべての履歴を削除」からいつでも削除でき、花火の写真も一緒に消えます。
     診断メディアを保存した場合も、ユーザーが削除できます。</p>
   </section>
   <section data-lang="en">
     <h2>Storage &amp; deletion</h2>
-    <p>Measurement history is stored only on your device. While you measure, the results so far (times and directions of the fireworks and your location, no video or audio) are also kept on the device in case the app closes, and erased once you save or discard them. You can delete it at any time from
-    Settings → "Delete all history". If you saved diagnostic media, you can delete that too.</p>
+    <p>Measurement history is stored only on your device. While you measure, the results so far (times and directions of the fireworks and your location, no video, pictures or audio) are also kept on the device in case the app closes, and erased once you save or discard them. You can delete it at any time from
+    Settings → "Delete all history", which also deletes the pictures. If you saved diagnostic media, you can delete that too.</p>
   </section>
 
   <section data-lang="ja">

@@ -7,7 +7,7 @@ import HanabiCapture
 /// "what still works" is unit-tested independently of any view (§21).
 enum PermissionBanner: String, Equatable, CaseIterable {
     case cameraRequired       // .unavailable        — camera denied; measurement impossible
-    case microphoneDenied     // .directionOnly      — no distance, direction only
+    case microphoneDenied     // .directionOnly      — bangs have to be marked by hand
     case locationDenied       // .manualLocation     — no latitude/longitude
     case motionUnavailable    // .limitedOrientation — no device attitude
 
@@ -77,7 +77,7 @@ struct PermissionBannerView: View {
         case .cameraRequired:
             return "花火を測定するにはカメラを許可してください。"
         case .microphoneDenied:
-            return "爆発音を検出できないため、距離と位置を推定できません。設定でマイクを許可してください。"
+            return "爆発音を自動で検出できません。音が聞こえた瞬間にボタンを押すと測れます。自動で測るには、設定でマイクを許可してください。"
         case .locationDenied:
             return "現在地を取得できません。下のボタンから観測地点を地図で指定するか、設定で位置情報を許可してください。"
         case .motionUnavailable:

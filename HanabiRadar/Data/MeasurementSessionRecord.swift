@@ -35,6 +35,8 @@ final class MeasurementSessionRecord {
     /// stays untouched, so this can be taken back.
     var knownSiteLatitude: Double?
     var knownSiteLongitude: Double?
+    /// Pictures of the bursts (`PictureAlbum`). In a file of its own, deleted along with the record.
+    @Attribute(.externalStorage) var picturesData: Data?
 
     // swiftlint:disable:next function_parameter_count
     init(
@@ -94,6 +96,9 @@ extension MeasurementSessionRecord {
         guard let check = siteCheck(of: bursts) else { return sites }
         return sites.map { check.corrected($0, bursts: bursts) }
     }
+
+    /// By the number of the burst. Reads a large file, so not for lists.
+    var pictures: [Int: FireworkPicture] { PictureAlbum.decode(picturesData) }
 
     var knownSite: GeodeticCoordinate? {
         get {

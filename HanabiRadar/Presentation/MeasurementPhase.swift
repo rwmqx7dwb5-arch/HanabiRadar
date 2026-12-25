@@ -13,7 +13,7 @@ enum MeasurementPhase: Equatable {
     case cameraBlocked
     /// The sensors could not be started.
     case failed
-    /// No microphone: flashes are seen, but a distance can never be worked out.
+    /// No microphone: flashes are seen, but the user has to mark the bangs.
     case soundUnavailable
     case waitingForFlash
     /// A flash was seen and its bang is on the way (earlier bursts may already be measured).
@@ -33,8 +33,8 @@ enum MeasurementPhase: Equatable {
         case .preparing: return .preparing
         case .running: break
         }
-        if capability == .directionOnly { return .soundUnavailable }
         if awaitingSound { return .waitingForBang }
-        return measuredCount == 0 ? .waitingForFlash : .ready
+        if measuredCount > 0 { return .ready }
+        return capability == .directionOnly ? .soundUnavailable : .waitingForFlash
     }
 }

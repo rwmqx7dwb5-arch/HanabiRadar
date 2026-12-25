@@ -15,6 +15,11 @@ public struct DetectedSighting: Sendable {
     public var location: LocationSample?
     /// How far off (degrees) the compass said it might be at the flash; nil when it said nothing.
     public var headingAccuracyDegrees: Double?
+    /// The user marked the flash or the bang by hand, which is less exact than detecting it.
+    public var flashIsManual: Bool
+    public var bangIsManual: Bool
+    /// The other bangs that could belong to this flash, most likely first.
+    public var alternatives: [BurstPairing]
 
     public init(
         sighting: BurstSolver.Sighting,
@@ -25,7 +30,10 @@ public struct DetectedSighting: Sendable {
         flashSeconds: Double,
         bloomAngle: Double? = nil,
         location: LocationSample? = nil,
-        headingAccuracyDegrees: Double? = nil
+        headingAccuracyDegrees: Double? = nil,
+        flashIsManual: Bool = false,
+        bangIsManual: Bool = false,
+        alternatives: [BurstPairing] = []
     ) {
         self.sighting = sighting
         self.pairingConfidence = pairingConfidence
@@ -36,6 +44,14 @@ public struct DetectedSighting: Sendable {
         self.bloomAngle = bloomAngle
         self.location = location
         self.headingAccuracyDegrees = headingAccuracyDegrees
+        self.flashIsManual = flashIsManual
+        self.bangIsManual = bangIsManual
+        self.alternatives = alternatives
+    }
+
+    /// How far off (seconds, one sigma) the delay may be because of marks made by hand.
+    public var handTimingSigma: Double {
+        Double((flashIsManual ? 1 : 0) + (bangIsManual ? 1 : 0)).squareRoot() * HandMark.sigmaSeconds
     }
 }
 
@@ -90,10 +106,11 @@ public struct BurstPipeline: Sendable {
         transients: [AudioTransientCandidate],
         timeline: SynchronizedTimeline,
         intrinsics: CameraIntrinsics,
-        cameraToDevice: Quaternion = .identity
+        cameraToDevice: Quaternion = .identity,
+        chosenBangs: [Double: Double] = [:]
     ) -> [DetectedSighting] {
         let annotated = EchoDetector(config: echoConfig).annotate(transients)
-        let bursts = EventPairingEngine().pair(flashes: flashes, audio: annotated, config: pairingConfig)
+        let bursts = EventPairingEngine().pair(flashes: flashes, audio: annotated, config: pairingConfig, chosenBangs: chosenBangs)
 
         var sightings: [DetectedSighting] = []
         for burst in bursts {
@@ -123,7 +140,10 @@ public struct BurstPipeline: Sendable {
                 flashSeconds: pairing.flash.onsetTime.seconds,
                 bloomAngle: pairing.flash.bloomAngle,
                 location: observer,
-                headingAccuracyDegrees: timeline.nearestHeading(at: pairing.flash.onsetTime)?.sample.accuracyDegrees
+                headingAccuracyDegrees: timeline.nearestHeading(at: pairing.flash.onsetTime)?.sample.accuracyDegrees,
+                flashIsManual: pairing.flash.isManual,
+                bangIsManual: pairing.audio.isManual,
+                alternatives: burst.alternatives
             ))
         }
         return sightings

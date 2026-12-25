@@ -74,6 +74,9 @@ final class MeasurementViewModel: ObservableObject {
     @Published private(set) var saved = false
     /// Drives a "couldn't save" alert; settable so the alert can dismiss it.
     @Published var saveError = false
+    /// Location is not allowed, so the user has to say where they stand. Kept apart from `capability`,
+    /// which names only the gravest denial.
+    @Published private(set) var needsManualLocation = false
     /// True once a manual observer location has been set (location-denied mode, §21).
     @Published private(set) var manualLocationSet = false
 
@@ -111,6 +114,10 @@ final class MeasurementViewModel: ObservableObject {
     private var sessionStartedAt = Date()
     /// Flashes (by onset) the user took out of the session.
     private var excludedFlashes: Set<Double> = []
+    /// Bangs (by onset) the user assigned to flashes (by onset).
+    private var chosenBangs: [Double: Double] = [:]
+    /// Pictures of the fireworks, by the onset of their flash.
+    private var pictures: [Double: FireworkPicture] = [:]
     /// Where in the sky each flash (by onset) was seen.
     private var flashDirections: [Double: Vector3] = [:]
     /// A scripted show instead of the camera, to try the app without fireworks. Uses no sensors,
@@ -153,10 +160,16 @@ final class MeasurementViewModel: ObservableObject {
         // While starting up, answering each prompt also reactivates the app; `bringUp` reads the
         // final answers itself.
         guard stage != .preparing, !analyzing, analysis == nil else { return }
-        let current = await permissions.current().capability
-        guard current != capability, stage != .preparing else { return }
-        capability = current
+        let current = await permissions.current()
+        guard current.capability != capability || needsManualLocation == current.location.isUsable,
+              stage != .preparing else { return }
+        apply(current)
         retry()
+    }
+
+    private func apply(_ current: SensorPermissions) {
+        capability = current.capability
+        needsManualLocation = !current.location.isUsable
     }
 
     /// Asks for any undecided permission, then starts the sensors. Permissions come first:
@@ -180,7 +193,7 @@ final class MeasurementViewModel: ObservableObject {
         controller: UnifiedCaptureController, backend: UnifiedCaptureBackend, coordinator: CaptureCoordinator
     ) async {
         await permissions.requestIfNeeded()
-        capability = await permissions.current().capability
+        apply(await permissions.current())
         // The screen may have been left while a prompt was up.
         guard self.controller === controller else { return }
 
@@ -240,7 +253,26 @@ final class MeasurementViewModel: ObservableObject {
         case .sample(let sample): handle(sample)
         case .routeChange(let change, _): usesExternalMicrophone = change.route.warrantsWarning
         case .interruption(let began): interruption(began: began)
+        case .picture(let onset, let jpeg): keep(jpeg, of: onset)
         }
+    }
+
+    private func keep(_ jpeg: Data, of onset: CaptureTimestamp) {
+        guard let flash = flashes.last(where: { abs($0.onsetTime.seconds - onset.seconds) < 0.001 }) else { return }
+        let key = flash.onsetTime.seconds
+        guard !excludedFlashes.contains(key) else { return }
+        let attitude = coordinator?.timeline.interpolatedAttitude(at: onset)
+        pictures[key] = FireworkPicture(
+            jpeg: jpeg, orientation: attitude.map(DeviceFrames.pictureOrientation) ?? .right
+        )
+        guard pictures.count > PictureAlbum.limit else { return }
+        let sizes = Dictionary(
+            flashes.map { ($0.onsetTime.seconds, $0.bloomAngle ?? 0) }, uniquingKeysWith: { first, _ in first }
+        )
+        let unwanted = PictureAlbum.leastWanted(
+            of: Array(pictures.keys), measured: Set(live.measured.map(\.flashSeconds)), sizes: sizes, now: key
+        )
+        if let unwanted { pictures[unwanted] = nil }
     }
 
     /// Nothing is seen or heard meanwhile, so flashes still waiting for their bang won't get it, and
@@ -265,7 +297,7 @@ final class MeasurementViewModel: ObservableObject {
             latestIntrinsics = metadata.intrinsics
             if let bloom = luminance.bloom { follow(bloom, at: sample.time) }
             if let flash = flashDetector.process(luminance), !isTurning(at: flash.onsetTime) {
-                flashes.append(flash)
+                HandMark.add(flash, to: &flashes)
                 missedBang = false
                 rememberDirection(of: flash)
                 flashCount = flashes.count
@@ -276,7 +308,7 @@ final class MeasurementViewModel: ObservableObject {
             telemetry.audioSamples += 1
             telemetry.audioEnergy = features.energy
             if let transient = audioDetector.process(features) {
-                transients.append(transient)
+                HandMark.add(transient, to: &transients)
                 bangCount = transients.count
                 bangEventID += 1
                 refreshLive()
@@ -290,7 +322,8 @@ final class MeasurementViewModel: ObservableObject {
     private func refreshLive() {
         guard let now = latestCaptureTime?.seconds else { return }
         let updated = LiveMeasurements.resolve(
-            flashes: flashes, transients: transients, nowSeconds: now, excludedFlashes: excludedFlashes
+            flashes: flashes, transients: transients, nowSeconds: now, excludedFlashes: excludedFlashes,
+            chosenBangs: chosenBangs
         )
         if updated.pendingFlashSeconds != live.pendingFlashSeconds {
             // The detector reports a flash a moment after its onset; count from the onset.
@@ -333,9 +366,11 @@ final class MeasurementViewModel: ObservableObject {
         }
         let flashes = flashes, transients = transients, timeline = coordinator.timeline
         let startedAt = sessionStartedAt, excluded = Array(excludedFlashes), minimumHeading = minimumHeadingDegrees
+        let chosenBangs = chosenBangs
         MeasurementDraftStore.shared.save {
             MeasurementDraft(
                 startedAt: startedAt, savedAt: Date(), excludedFlashes: excluded,
+                chosenBangs: chosenBangs.isEmpty ? nil : chosenBangs,
                 recording: .capture(
                     flashes: flashes, transients: transients, timeline: timeline, intrinsics: intrinsics,
                     cameraToDevice: DeviceFrames.backCameraToDevice, temperatureCelsius: 20,
@@ -353,7 +388,7 @@ final class MeasurementViewModel: ObservableObject {
     }
 
     /// Without location only magnetic north is available, off by the local declination.
-    private var minimumHeadingDegrees: Double { capability == .manualLocation ? 15 : CompassAccuracy.bestSigma }
+    private var minimumHeadingDegrees: Double { needsManualLocation ? 15 : CompassAccuracy.bestSigma }
 
     /// Lights sweep through the picture while the phone is swung around; none of them is a flash.
     private func isTurning(at time: CaptureTimestamp) -> Bool {
@@ -388,11 +423,35 @@ final class MeasurementViewModel: ObservableObject {
         latestIntrinsics.flatMap { $0.fx > 0 && $0.fy > 0 ? $0 : nil }
     }
 
+    /// The user saw a firework the camera didn't notice.
+    func markFlash() {
+        guard stage == .running, let now = latestCaptureTime,
+              let flash = HandMark.addFlash(tappedAt: now, to: &flashes) else { return }
+        missedBang = false
+        rememberDirection(of: flash)
+        flashCount = flashes.count
+        flashEventID += 1
+        refreshLive()
+    }
+
+    /// The user heard the bang of the firework being timed. Too soon after its flash it can't be.
+    func markBang() {
+        guard stage == .running, let now = latestCaptureTime, let pending = live.pendingFlashSeconds,
+              now.seconds - HandMark.bangReaction - pending >= Self.shortestDelaySeconds,
+              HandMark.addBang(tappedAt: now, to: &transients) != nil else { return }
+        bangCount = transients.count
+        bangEventID += 1
+        refreshLive()
+    }
+
+    private static let shortestDelaySeconds = PairingConfig().minDeltaT
+
     /// The light being timed wasn't a firework. Forgotten altogether, so it can't claim the bang
     /// of a real one.
     func skipPendingFlash() {
         guard let pending = live.pendingFlashSeconds else { return }
         flashes.removeAll { $0.onsetTime.seconds == pending }
+        pictures[pending] = nil
         flashCount = flashes.count
         refreshLive()
     }
@@ -400,6 +459,7 @@ final class MeasurementViewModel: ObservableObject {
     /// Takes a measured burst out, e.g. when a car horn passed for its bang.
     func exclude(_ burst: LiveMeasurement) {
         excludedFlashes.insert(burst.flashSeconds)
+        pictures[burst.flashSeconds] = nil
         refreshLive()
     }
 
@@ -458,10 +518,13 @@ final class MeasurementViewModel: ObservableObject {
             cameraToDevice: DeviceFrames.backCameraToDevice,
             elevationProvider: practice ? nil : ElevationProviderFactory.makeDefault(),
             weatherProvider: usesMockSensors ? nil : WeatherKitProvider(),
-            excludedFlashes: excludedFlashes
+            excludedFlashes: excludedFlashes, chosenBangs: chosenBangs
         )
         analyzing = false
-        if let result {
+        if var result {
+            for index in result.bursts.indices {
+                result.bursts[index].picture = pictures[result.bursts[index].flashSeconds]
+            }
             recording = RecordingFile(
                 RecordedMeasurement.capture(
                     flashes: flashes, transients: transients, timeline: coordinator.timeline,
@@ -484,8 +547,20 @@ final class MeasurementViewModel: ObservableObject {
         guard !saved, let result = analysis, result.bursts.count > 1,
               let burst = result.bursts.first(where: { $0.id == burstID }) else { return }
         excludedFlashes.insert(burst.flashSeconds)
+        pictures[burst.flashSeconds] = nil
         analysis = result.removing(burstID: burstID)
         refreshLive()
+    }
+
+    /// Another sound was the bang of this burst. Works everything out again: the usual delay, and
+    /// with it other pairs, may change.
+    func chooseBang(_ choice: SessionAnalyzer.BangChoice, burstID: Int) async {
+        guard !saved, !analyzing, let burst = analysis?.bursts.first(where: { $0.id == burstID }) else { return }
+        chosenBangs = chosenBangs.assigning(bang: choice.bangSeconds, to: burst.flashSeconds)
+        refreshLive()
+        draftIsDue = true
+        saveDraftIfDue()
+        await analyze()
     }
 
     /// Closes the result and goes on measuring. What was measured stays, so nothing is lost by
@@ -539,6 +614,8 @@ final class MeasurementViewModel: ObservableObject {
         flashes.removeAll()
         transients.removeAll()
         excludedFlashes.removeAll()
+        chosenBangs.removeAll()
+        pictures.removeAll()
         flashDirections.removeAll()
         aimModel.show(markers: [], pending: nil)
         missedBang = false

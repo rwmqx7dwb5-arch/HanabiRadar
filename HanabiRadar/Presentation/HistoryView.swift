@@ -159,15 +159,16 @@ struct HistoryTotals: View {
 
     var body: some View {
         let distances = sessions.compactMap(\.representativeDistanceMeters)
-        let heights = sessions.flatMap(\.bursts).map(\.heightMeters)
+        let bursts = sessions.flatMap(\.bursts)
+        let heights = bursts.map(\.heightMeters)
+        let widest = bursts.compactMap(\.bloomMeters).max()
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
             total("花火の合計", String(localized: "\(sessions.map(\.usedBurstCount).reduce(0, +)) 発"))
+            total("測定した回数", String(localized: "\(sessions.count) 回"))
             total("最も近い", length(distances.min()))
             total("最も遠い", length(distances.max()))
             total("最も高い", length(heights.max()))
-            if let widest = sessions.flatMap(\.bursts).compactMap(\.bloomMeters).max() {
-                total("最も大きい", Formatting.roughDistance(meters: widest, metric: metric))
-            }
+            total("最も大きい", widest.map { Formatting.roughDistance(meters: $0, metric: metric) } ?? "—")
         }
         .padding(.vertical, 6)
     }

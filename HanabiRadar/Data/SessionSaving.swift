@@ -22,6 +22,8 @@ enum SessionSaving {
             launchSites: result.launchSites,
             hasAltitude: result.best.hasAltitude
         )
+        let pictures = result.bursts.compactMap { burst in burst.picture.map { (burst.id, $0) } }
+        record.picturesData = PictureAlbum.encode(Dictionary(uniqueKeysWithValues: pictures))
         try store.save(record)
         return record
     }

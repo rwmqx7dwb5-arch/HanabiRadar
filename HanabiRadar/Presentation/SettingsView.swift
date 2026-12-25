@@ -11,6 +11,8 @@ struct SettingsView: View {
     @AppStorage("unit.distanceMetric") private var distanceMetric = true
     @AppStorage("unit.temperatureFahrenheit") private var temperatureFahrenheit = false
 
+    @AppStorage(FireworkPicture.settingKey) private var keepsPictures = true
+
     /// Provided by the host once a persistent store exists; nil hides the deletion row.
     var onDeleteAllData: (() -> Void)?
 
@@ -77,6 +79,14 @@ struct SettingsView: View {
         Section("単位") {
             unitRow("距離", selection: $distanceMetric, ("km / m", true), ("mi / ft", false))
             unitRow("気温", selection: $temperatureFahrenheit, ("°C", false), ("°F", true))
+        }
+
+        Section("写真") {
+            Toggle("花火の写真を残す", isOn: $keepsPictures)
+                .accessibilityIdentifier("keep-pictures")
+            Text("測定中に、開いた花火を自動で 1 枚ずつ撮ります。写真は端末内の履歴にだけ保存し、送信しません。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
 
         Section("気象データ") {
@@ -147,7 +157,9 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+        let info = Bundle.main.infoDictionary
+        guard let version = info?["CFBundleShortVersionString"] as? String else { return "—" }
+        return (info?["CFBundleVersion"] as? String).map { "\(version) (\($0))" } ?? version
     }
 }
 

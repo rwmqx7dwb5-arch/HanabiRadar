@@ -61,6 +61,10 @@ final class MeasurementFlowUITests: XCTestCase {
         analyze.tap()
         XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
         snapshot("13-result")
+        app.swipeUp()
+        XCTAssertTrue(app.byID("firework-picture").waitForExistence(timeout: 5), "the firework was photographed")
+        snapshot("13-result-picture")
+        _ = app.scrollTo("burst-row-3")
         XCTAssertTrue(app.byID("burst-row-3").exists, "every measured burst is listed")
         app.byID("burst-row-3").tap()
 
@@ -96,6 +100,7 @@ final class MeasurementFlowUITests: XCTestCase {
         app.swipeUp()
         XCTAssertLessThan(headline.frame.minY, before - 100, "the page scrolls")
         snapshot("16-session-detail-summary")
+        app.swipeDown()       // the sections are behind the navigation bar, where taps don't reach them
         app.scrollTo("section-show").tap()
         XCTAssertTrue(app.byID("show-summary").waitForExistence(timeout: 5))
         snapshot("16-session-detail-show")
@@ -165,6 +170,47 @@ final class MeasurementFlowUITests: XCTestCase {
         app.buttons["削除"].firstMatch.tap()
         XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 10))
         XCTAssertTrue(app.byID("latest-session").waitForNonExistence(timeout: 10))
+    }
+
+    /// Without a microphone the bangs are marked by hand; with one, a missed flash can be.
+    func testMeasuringByHandWithoutAMicrophone() {
+        let app = launch(["-demo-capture", "-force-mic-denied"])
+        XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 30))
+        app.byID("go-measurement").tap()
+        XCTAssertTrue(app.byID("mark-flash").waitForExistence(timeout: 20))
+        snapshot("60-by-hand-waiting")
+        let heard = app.byID("mark-bang")
+        XCTAssertTrue(heard.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 1)       // a bang can't come at once
+        snapshot("61-by-hand-listening")
+        heard.tap()
+        XCTAssertTrue(app.byID("analyze-button").waitForExistence(timeout: 10), "the tap gives a distance")
+        app.byID("analyze-button").tap()
+        XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '手で記録した時刻です'")).firstMatch
+        for _ in 0..<4 where !note.exists { app.swipeUp() }
+        XCTAssertTrue(note.exists, "the result says how it was timed")
+        snapshot("62-by-hand-result")
+    }
+
+    func testAnotherSoundCanBeChosen() {
+        let app = launch(["-demo-capture"])
+        XCTAssertTrue(app.byID("root-title").waitForExistence(timeout: 30))
+        app.byID("go-measurement").tap()
+        let two = NSPredicate(format: "exists == true AND label CONTAINS '2'")
+        wait(for: [expectation(for: two, evaluatedWith: app.byID("analyze-button"))], timeout: 40)
+        app.byID("analyze-button").tap()
+        XCTAssertTrue(app.byID("result-view").waitForExistence(timeout: 20))
+        app.byID("burst-row-1").tap()
+        XCTAssertTrue(app.byID("choose-bang").waitForExistence(timeout: 5))
+        app.byID("choose-bang").tap()
+        let other = app.buttons.matching(NSPredicate(format: "label CONTAINS '秒後の音'")).firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        snapshot("63-choose-bang")
+        other.tap()
+        let farther = app.staticTexts.matching(NSPredicate(format: "label MATCHES '2\\\\.[0-9]+ km'")).firstMatch
+        XCTAssertTrue(farther.waitForExistence(timeout: 20), "8 s of sound are nearly 3 km")
+        snapshot("64-other-bang")
     }
 
     func testAnUnsavedMeasurementIsOfferedAgain() {

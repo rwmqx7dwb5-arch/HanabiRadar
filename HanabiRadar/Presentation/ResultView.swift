@@ -20,10 +20,14 @@ struct ResultView: View {
     var title: LocalizedStringKey = "結果"
     /// When present, a burst that was detected by mistake can be taken out.
     var onExclude: ((_ burstID: Int) -> Void)?
+    /// When present, another sound can be named as the bang of a burst.
+    var onChooseBang: ((_ burstID: Int, _ bang: SessionAnalyzer.BangChoice) -> Void)?
     /// Off while a measurement is still listening behind this screen.
     var allowsHaptics = false
 
-    @State private var selectedID: Int?
+    /// By its flash, not its number: numbers change when bursts are taken out.
+    @State private var selectedFlash: Double?
+    @State private var choosingBang = false
     @State private var section = ResultSection.burst
     @State private var showsNumbers = false
     @State private var confirmingExclusion = false
@@ -31,8 +35,9 @@ struct ResultView: View {
     @State private var isPremium = false
 
     private var selected: SessionAnalyzer.Burst {
-        result.bursts.first { $0.id == selectedID } ?? result.best
+        result.bursts.first { $0.flashSeconds == selectedFlash } ?? result.best
     }
+    private func select(_ id: Int) { selectedFlash = result.bursts.first { $0.id == id }?.flashSeconds }
     private var estimate: BurstEstimate { selected.estimate }
     private var uncertainty: UncertaintyResult { selected.uncertainty }
     private var mapModel: BurstMapModel {
@@ -49,7 +54,7 @@ struct ResultView: View {
         ScrollViewReader { proxy in
             scroll { id in
                 withAnimation(.snappy) {
-                    selectedID = id
+                    select(id)
                     section = .burst
                     proxy.scrollTo(Self.storyID, anchor: .top)
                 }
@@ -64,7 +69,7 @@ struct ResultView: View {
             // Sharing made-up figures as a measurement would mislead whoever receives them.
             if sampleNotice == nil {
                 ToolbarItem(placement: .topBarTrailing) {
-                    ShareResultButton(summary: selected.summary, show: result.bursts.map(\.summary), metric: metric)
+                    ShareResultButton(summary: selected.summary, show: result.bursts.map(\.summary), metric: metric, picture: selected.picture)
                 }
             }
         }
@@ -90,10 +95,11 @@ struct ResultView: View {
                 BurstStory(
                     bursts: result.bursts.map(\.summary), selected: selected.summary, metric: metric,
                     allowsHaptics: allowsHaptics,
-                    onSelect: { id in withAnimation(.snappy) { selectedID = id } }
+                    onSelect: { id in withAnimation(.snappy) { select(id) } }
                 ) {
-                    if onExclude != nil, result.bursts.count > 1 {
-                        excludeButton
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 18) { corrections }
+                        VStack(alignment: .trailing, spacing: 0) { corrections }
                     }
                 }
                 .id(Self.storyID)
@@ -126,6 +132,9 @@ struct ResultView: View {
         SectionSwitcher(sections: available, selection: shown) { section = $0 }
         switch shown {
         case .burst:
+            if let picture = selected.picture {
+                FireworkPictureCard(picture: picture)
+            }
             BurstFacts(summary: selected.summary, metric: metric)
             if report.confidenceCategory != .high {
                 tipCard
@@ -146,12 +155,53 @@ struct ResultView: View {
 
     // MARK: - Cards
 
+    /// Ways to put a wrong detection right.
+    @ViewBuilder
+    private var corrections: some View {
+        if onChooseBang != nil, !selected.bangChoices.isEmpty {
+            chooseBangButton
+        }
+        if onExclude != nil, result.bursts.count > 1 {
+            excludeButton
+        }
+    }
+
+    private var chooseBangButton: some View {
+        Button {
+            choosingBang = true
+        } label: {
+            Label("別の音を選ぶ", systemImage: "ear")
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityIdentifier("choose-bang")
+        .confirmationDialog(
+            "\(selected.id) 発目の音はどれでしたか？", isPresented: $choosingBang, titleVisibility: .visible
+        ) {
+            ForEach(selected.bangChoices) { choice in
+                Button(bangTitle(choice)) { onChooseBang?(selected.id, choice) }
+            }
+            Button("キャンセル", role: .cancel) {}
+        } message: {
+            Text("いまは \(Formatting.seconds(selected.summary.soundDelay))後の音で計算しています。別の音がこの花火の音だったときに選んでください。")
+        }
+    }
+
+    private func bangTitle(_ choice: SessionAnalyzer.BangChoice) -> LocalizedStringKey {
+        let meters = choice.delaySeconds * estimate.effectiveSoundSpeed
+        return "\(Formatting.seconds(choice.delaySeconds))後の音（約 \(Formatting.roughDistance(meters: meters, metric: metric))）"
+    }
+
     private var excludeButton: some View {
         Button {
             confirmingExclusion = true
         } label: {
             Label("この花火を除く", systemImage: "minus.circle")
                 .font(.footnote.weight(.semibold))
+                .lineLimit(1)
                 .padding(.vertical, 8)
                 .contentShape(Rectangle())
         }
@@ -162,7 +212,7 @@ struct ResultView: View {
         ) {
             Button("除く", role: .destructive) {
                 let id = selected.id
-                selectedID = nil
+                selectedFlash = nil
                 onExclude?(id)
             }
             Button("キャンセル", role: .cancel) {}

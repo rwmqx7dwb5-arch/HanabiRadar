@@ -49,13 +49,16 @@ struct RecoveredSessionView: View {
     @AppStorage("unit.distanceMetric") private var metric = true
     @State private var result: SessionAnalyzer.Result?
     @State private var isWorking = true
+    /// The draft with what the user put right since.
+    @State private var corrected: MeasurementDraft?
     @State private var saveFailed = false
 
     var body: some View {
         NavigationStack {
             Group {
                 if let result {
-                    ResultView(result: result, metric: metric, onExclude: { self.result = result.removing(burstID: $0) })
+                    ResultView(result: result, metric: metric, onExclude: { exclude($0, from: result) }, onChooseBang: { chooseBang($1, burstID: $0, in: result) })
+                        .workingOverlay(isWorking)
                         .safeAreaInset(edge: .bottom) { saveBar(result) }
                 } else if isWorking {
                     ProgressView("解析中…")
@@ -81,6 +84,26 @@ struct RecoveredSessionView: View {
         }
         .alert("保存に失敗しました", isPresented: $saveFailed) {
             Button("OK", role: .cancel) {}
+        }
+    }
+
+    private func exclude(_ burstID: Int, from result: SessionAnalyzer.Result) {
+        guard !isWorking, let burst = result.bursts.first(where: { $0.id == burstID }) else { return }
+        var draft = corrected ?? draft
+        draft.excludedFlashes.append(burst.flashSeconds)
+        corrected = draft
+        self.result = result.removing(burstID: burstID)
+    }
+
+    private func chooseBang(_ bang: SessionAnalyzer.BangChoice, burstID: Int, in result: SessionAnalyzer.Result) {
+        guard !isWorking, let burst = result.bursts.first(where: { $0.id == burstID }) else { return }
+        var draft = corrected ?? draft
+        draft.chosenBangs = (draft.chosenBangs ?? [:]).assigning(bang: bang.bangSeconds, to: burst.flashSeconds)
+        corrected = draft
+        isWorking = true
+        Task {
+            if let new = await draft.analyze() { self.result = new }
+            isWorking = false
         }
     }
 

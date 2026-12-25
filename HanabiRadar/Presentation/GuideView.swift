@@ -119,6 +119,7 @@ struct GuideView: View {
         VStack(alignment: .leading, spacing: 20) {
             sensorRow("sparkle", Theme.ember, "単発の花火をねらう", "連発より、間をおいて上がる花火が向いています")
             sensorRow("iphone", Theme.sky, "iPhone を固定する", "手すりや三脚で支えると、方向が安定します")
+            sensorRow("hand.tap", Theme.ember, "手でも記録できる", "光や音を拾えないときは、その瞬間に画面のボタンを押します")
             sensorRow("speaker.slash", Theme.rose, "静かな場所で測る", "拍手やスピーカーの音を爆発音と間違えにくくなります")
         }
         .cardStyle()

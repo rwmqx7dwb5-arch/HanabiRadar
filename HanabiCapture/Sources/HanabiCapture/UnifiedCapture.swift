@@ -1,3 +1,4 @@
+import Foundation
 import HanabiCore
 
 /// The payload of a unified capture sample.
@@ -39,6 +40,9 @@ public enum UnifiedEvent: Sendable {
     case routeChange(AudioRouteChange, CaptureTimestamp)
     /// The system took the camera or microphone away (a call, another app), or gave it back.
     case interruption(began: Bool)
+    /// A firework in full bloom, as a JPEG in the sensor's native orientation. `onset` equals the
+    /// `onsetTime` of its `FlashCandidate`.
+    case picture(onset: CaptureTimestamp, jpeg: Data)
 }
 
 /// The single-`AVCaptureSession` capture backend. Video and audio come from ONE session,

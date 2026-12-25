@@ -27,6 +27,8 @@ struct BurstSummary: Codable, Equatable, Identifiable {
     var bloomMeters: Double?
     /// Seconds since the first burst of the session. Missing in sessions saved by earlier versions.
     var elapsedSeconds: Double?
+    /// Only there when the user marked the flash or the bang by hand.
+    var isTimedByHand: Bool?
 
     /// The delay, or what it must have been for this distance.
     var soundDelay: Double { delaySeconds ?? distanceMeters / LiveMeasurements.soundSpeed }

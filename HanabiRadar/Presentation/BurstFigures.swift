@@ -91,7 +91,7 @@ struct BurstFacts: View {
             row {
                 FactTile(
                     label: "音が届くまで", symbol: "ear", value: Formatting.seconds(summary.soundDelay),
-                    note: Text("光はほぼ同時に届きます")
+                    note: Text(summary.isTimedByHand == true ? "手で記録した時刻です" : "光はほぼ同時に届きます")
                 )
                 FactTile(
                     label: "真下まで歩くと", symbol: "figure.walk",

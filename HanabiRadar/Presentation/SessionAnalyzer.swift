@@ -25,11 +25,32 @@ struct SessionAnalyzer {
         var elapsedSeconds = 0.0
         /// False when nobody knows how high the user stood, so no height above the sea can be told.
         var hasAltitude = true
+        /// The user marked the flash or the bang by hand.
+        var isTimedByHand = false
+        /// Other sounds that may have been its bang, soonest first.
+        var bangChoices: [BangChoice] = []
+        var picture: FireworkPicture?
 
         var summary: BurstSummary {
             var summary = BurstSummary(id: id, estimate: estimate, uncertainty: uncertainty, bloomAngle: bloomAngle)
             summary.elapsedSeconds = elapsedSeconds
+            if isTimedByHand { summary.isTimedByHand = true }
             return summary
+        }
+    }
+
+    /// A sound the user can say was the bang of a burst.
+    struct BangChoice: Equatable, Identifiable {
+        /// Its onset on the capture clock.
+        var bangSeconds: Double
+        var delaySeconds: Double
+        var id: Double { bangSeconds }
+
+        /// What is worth offering: the likeliest few, without echoes.
+        static func choices(from pairings: [BurstPairing]) -> [BangChoice] {
+            pairings.filter { $0.audio.echoProbability < 0.6 }.prefix(4)
+                .map { BangChoice(bangSeconds: $0.audio.onsetTime.seconds, delaySeconds: $0.deltaT) }
+                .sorted { $0.delaySeconds < $1.delaySeconds }
         }
     }
 
@@ -114,11 +135,12 @@ struct SessionAnalyzer {
         cameraToDevice: Quaternion = .identity,
         elevationProvider: ElevationProviding? = nil,
         weatherProvider: WeatherConditionsProviding? = nil,
-        excludedFlashes: Set<Double> = []
+        excludedFlashes: Set<Double> = [],
+        chosenBangs: [Double: Double] = [:]
     ) async -> Result? {
         let sightings = BurstPipeline().sightings(
             flashes: flashes, transients: transients, timeline: timeline, intrinsics: intrinsics,
-            cameraToDevice: cameraToDevice
+            cameraToDevice: cameraToDevice, chosenBangs: chosenBangs
         ).filter { !excludedFlashes.contains($0.flashSeconds) }
         guard sightings.isEmpty == false else { return nil }
 
@@ -165,6 +187,8 @@ struct SessionAnalyzer {
             // The accuracy at the moment of this burst, not a typical one.
             let heading = detected.headingAccuracyDegrees.map(CompassAccuracy.sigma) ?? conditions.headingAccuracyDegrees
             let fix = detected.location.flatMap { $0.horizontalAccuracy > 0 ? $0 : nil }
+            // A firework marked by hand was only roughly in the middle of the picture.
+            let aim = detected.flashIsManual ? HandMark.aimSigmaDegrees : 0
             let spread = weatherLive ? Self.reportedWeather : Self.guessedWeather
             let uncertainty = UncertaintyEstimator().evaluate(
                 observer: detected.sighting.observer,
@@ -175,10 +199,12 @@ struct SessionAnalyzer {
                     horizontalAccuracy: fix?.horizontalAccuracy ?? conditions.horizontalAccuracy,
                     verticalAccuracy: fix.flatMap { $0.hasAltitude ? $0.verticalAccuracy : nil }
                         ?? conditions.verticalAccuracy,
-                    headingAccuracyDegrees: max(heading, conditions.minimumHeadingDegrees),
+                    headingAccuracyDegrees: hypot(max(heading, conditions.minimumHeadingDegrees), aim),
                     frameRate: conditions.frameRate,
                     pairingConfidence: detected.pairingConfidence,
+                    bangOnsetSigmaSeconds: max(detected.handTimingSigma, 0.003),
                     temperatureSigma: spread.temperatureSigma,
+                    elevationSigma: hypot(1.5, aim),
                     windSpeedSigma: spread.windSigma
                 )
             )
@@ -186,7 +212,9 @@ struct SessionAnalyzer {
                 id: index + 1, estimate: estimate, uncertainty: uncertainty,
                 clusterWeight: detected.pairingConfidence, flashSeconds: detected.flashSeconds,
                 bloomAngle: detected.bloomAngle,
-                elapsedSeconds: detected.flashSeconds - sightings[0].flashSeconds, hasAltitude: hasAltitude
+                elapsedSeconds: detected.flashSeconds - sightings[0].flashSeconds, hasAltitude: hasAltitude,
+                isTimedByHand: detected.flashIsManual || detected.bangIsManual,
+                bangChoices: BangChoice.choices(from: detected.alternatives)
             ))
         }
         bursts.sort { $0.id < $1.id }
@@ -249,5 +277,14 @@ actor CachingWeatherProvider: WeatherConditionsProviding {
         let value = try await base.conditions(at: coordinate)
         cache[key] = value
         return value
+    }
+}
+
+extension [Double: Double] {
+    /// Bangs by flash with one more assigned; a bang belongs to one flash only.
+    func assigning(bang: Double, to flash: Double) -> [Double: Double] {
+        var copy = filter { $0.value != bang }
+        copy[flash] = bang
+        return copy
     }
 }
